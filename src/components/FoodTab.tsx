@@ -9,6 +9,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  ScanText,
   Settings,
   Sparkles,
   Trash2,
@@ -20,6 +21,8 @@ import { askFoodCoach } from "../lib/gemini";
 import { BarcodeModal } from "./BarcodeModal";
 import { LabelPhotoModal } from "./LabelPhotoModal";
 import { FoodAddModal } from "./FoodAddModal";
+import { MealPhotoModal } from "./MealPhotoModal";
+import type { MealItem } from "../lib/gemini";
 import type { ConfirmFoodDraft } from "./ConfirmFoodSheet";
 
 interface FoodTabProps {
@@ -31,6 +34,7 @@ interface FoodTabProps {
   foodLogs: FoodLogEntry[];
   onLogFood: (draft: ConfirmFoodDraft & { saveToLibrary: boolean }) => void;
   onLogCoachSuggestion: (suggestion: CoachSuggestion) => void;
+  onLogMeal: (items: MealItem[]) => void;
   onUpdateEntryGrams: (entryId: string, grams: number) => void;
   onDeleteEntry: (entryId: string) => void;
   onOpenSettings: () => void;
@@ -45,11 +49,12 @@ export function FoodTab({
   foodLogs,
   onLogFood,
   onLogCoachSuggestion,
+  onLogMeal,
   onUpdateEntryGrams,
   onDeleteEntry,
   onOpenSettings,
 }: FoodTabProps) {
-  const [activeModal, setActiveModal] = useState<"barcode" | "label" | "add" | null>(null);
+  const [activeModal, setActiveModal] = useState<"barcode" | "label" | "meal" | "add" | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editGrams, setEditGrams] = useState("");
 
@@ -241,31 +246,30 @@ export function FoodTab({
         </div>
       </section>
 
-      {/* Quick-Add Action Strip */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveModal("barcode")}
-          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-[#E2E5E0] bg-white px-2 py-3 text-[#0E1111] active:bg-[#F5F6F4]"
-        >
-          <Barcode className="h-5 w-5 text-[#0E1111]" />
-          <span className="text-xs font-semibold">Barcode</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveModal("label")}
-          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-[#E2E5E0] bg-white px-2 py-3 text-[#0E1111] active:bg-[#F5F6F4]"
-        >
-          <Camera className="h-5 w-5 text-[#0E1111]" />
-          <span className="text-xs font-semibold">Label Photo</span>
-        </button>
+      {/* Quick-Add Actions (2x2) */}
+      <div className="grid grid-cols-2 gap-2">
+        {[
+          { id: "barcode" as const, label: "Barcode", Icon: Barcode },
+          { id: "label" as const, label: "Label Photo", Icon: ScanText },
+          { id: "meal" as const, label: "Meal Photo", Icon: Camera },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveModal(id)}
+            className="flex h-12 items-center gap-2.5 rounded-xl border border-[#E2E5E0] bg-white px-3.5 text-[#0E1111] active:bg-[#F5F6F4]"
+          >
+            <Icon className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-sm font-semibold whitespace-nowrap">{label}</span>
+          </button>
+        ))}
         <button
           type="button"
           onClick={() => setActiveModal("add")}
-          className="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-[#E64815] px-2 py-3 text-white active:bg-[#CC3E10]"
+          className="flex h-12 items-center gap-2.5 rounded-xl bg-[#E64815] px-3.5 text-white active:bg-[#CC3E10]"
         >
-          <Plus className="h-5 w-5" />
-          <span className="text-xs font-semibold">Add Food</span>
+          <Plus className="h-[18px] w-[18px] shrink-0" />
+          <span className="text-sm font-semibold whitespace-nowrap">Add Food</span>
         </button>
       </div>
 
@@ -401,7 +405,7 @@ export function FoodTab({
           <div className="rounded-2xl border border-dashed border-[#D4D9D3] bg-white/60 px-4 py-8 text-center">
             <div className="text-sm font-semibold text-[#0E1111]">Nothing logged yet</div>
             <p className="mt-1 text-xs text-[#5A6260]">
-              Scan a barcode, snap a nutrition label, or tap Add Food to start.
+              Scan a barcode, photograph a label or your meal, or tap Add Food.
             </p>
           </div>
         ) : (
@@ -505,6 +509,14 @@ export function FoodTab({
           onClose={() => setActiveModal(null)}
           onOpenSettings={onOpenSettings}
           onLogFood={onLogFood}
+        />
+      )}
+      {activeModal === "meal" && (
+        <MealPhotoModal
+          geminiApiKey={geminiApiKey}
+          onClose={() => setActiveModal(null)}
+          onOpenSettings={onOpenSettings}
+          onLogMeal={onLogMeal}
         />
       )}
       {activeModal === "add" && (

@@ -12,6 +12,8 @@ import type {
 import { createEmptyAppData, defaultStorage } from "./lib/storage";
 import { makeId, toDateKey } from "./lib/date";
 import { calcMacrosForGrams, round1 } from "./lib/macros";
+import type { MealItem } from "./lib/gemini";
+import { mealItemLogName } from "./lib/meal";
 import { FoodTab } from "./components/FoodTab";
 import { GymTab } from "./components/GymTab";
 import { SettingsTab } from "./components/SettingsTab";
@@ -127,6 +129,27 @@ export function App() {
     }));
   }
 
+  function handleLogMeal(items: MealItem[]) {
+    const now = Date.now();
+    const entries: FoodLogEntry[] = items.map((it, i) => {
+      const m = calcMacrosForGrams(it, it.grams);
+      return {
+        id: makeId("log"),
+        date: selectedDate,
+        name: mealItemLogName(it),
+        grams: it.grams,
+        ...m,
+        kcalPer100g: it.kcalPer100g,
+        proteinPer100g: it.proteinPer100g,
+        carbsPer100g: it.carbsPer100g,
+        fatPer100g: it.fatPer100g,
+        // keep plate order in the newest-first log
+        loggedAt: new Date(now + (items.length - i)).toISOString(),
+      };
+    });
+    setData((prev) => ({ ...prev, foodLogs: [...entries, ...prev.foodLogs] }));
+  }
+
   function handleUpdateEntryGrams(entryId: string, grams: number) {
     setData((prev) => ({
       ...prev,
@@ -208,6 +231,7 @@ export function App() {
             foodLogs={data.foodLogs}
             onLogFood={handleLogFood}
             onLogCoachSuggestion={handleLogCoachSuggestion}
+            onLogMeal={handleLogMeal}
             onUpdateEntryGrams={handleUpdateEntryGrams}
             onDeleteEntry={handleDeleteEntry}
             onOpenSettings={() => setActiveTab("settings")}

@@ -238,3 +238,82 @@ export async function askFoodCoach(
   }
   return parseCoachResponse(extractGeminiText(payload));
 }
+
+export type MealItemBasis = "raw" | "dry" | "cooked" | "est";
+
+export interface MealItem {
+  name: string;
+  grams: number;
+  basis: MealItemBasis;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+}
+
+export interface MealScanResult {
+  mealTitle: string;
+  items: MealItem[];
+}
+
+export function parseMealResponse(rawText: string): MealScanResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripJsonFence(rawText));
+  } catch {
+    throw new Error("Could not parse the meal breakdown from Gemini.");
+  }
+  const obj = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
+  const rawItems = Array.isArray(obj.items) ? obj.items : [];
+  const items: MealItem[] = [];
+  for (const it of rawItems) {
+    if (!it || typeof it !== "object") continue;
+    const o = it as Record<string, unknown>;
+    const name = typeof o.name === "string" ? o.name.trim() : "";
+    const grams = Math.round(toNum(o.grams));
+    if (!name || grams <= 0) continue;
+    const b = typeof o.basis === "string" ? o.basis.toLowerCase().replace(".", "") : "";
+    const basis: MealItemBasis = b === "raw" || b === "dry" || b === "cooked" ? b : "est";
+    const proteinPer100g = round1(toNum(o.proteinPer100g));
+    const carbsPer100g = round1(toNum(o.carbsPer100g));
+    const fatPer100g = round1(toNum(o.fatPer100g));
+    let kcalPer100g = Math.round(toNum(o.kcalPer100g));
+    if (kcalPer100g === 0) kcalPer100g = Math.round(proteinPer100g * 4 + carbsPer100g * 4 + fatPer100g * 9);
+    items.push({ name, grams, basis, kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g });
+  }
+  if (items.length === 0) throw new Error("Gemini found no food items in this photo. Try a clearer, top-down shot.");
+  const mealTitle = typeof obj.mealTitle === "string" && obj.mealTitle.trim() ? obj.mealTitle.trim() : "Meal";
+  return { mealTitle, items };
+}
+
+export async function scanMealPhoto(apiKey: string, base64Jpeg: string, note: string): Promise<MealScanResult> {
+  const key = apiKey.trim();
+  if (!key) throw new Error("Add your Gemini API key in Settings first.");
+  const n = note.trim();
+  const prompt = [
+    "You are a precise nutrition estimator. Look at this photo of a meal.",
+    "Break the meal into individual food items (e.g. chicken breast, white rice, broccoli, cooking oil, sauce). Include oil/butter/sauce when it is stated or clearly visible.",
+    n
+      ? `User note (authoritative): "${n}". Strictly use every weight in the note. If a weight is marked raw, use RAW per-100g values for that food; if dry/uncooked, use DRY per-100g values (e.g. dry rice ~360 kcal/100g, not cooked ~130); if cooked, use cooked values. Mark basis accordingly. Items in the note that are not visible still count. For visible items without a weight, estimate grams and mark basis "est".`
+      : "No note given: estimate realistic grams for each visible component as served (cooked) and mark basis \"est\".",
+    "Raw and dry values differ a lot from cooked. Reference per 100 g: chicken breast RAW 120 kcal, 22.5 P, 0 C, 2.6 F (cooked 165 kcal, 31 P); salmon RAW 208 kcal, 20 P, 13 F; minced beef 10% RAW 176 kcal, 20 P, 10 F; white rice DRY 360 kcal, 6.7 P, 79 C (cooked 130); pasta DRY 360 kcal, 13 P, 72 C (cooked 158); oats DRY 375 kcal, 13 P, 60 C, 7 F; potato RAW 77 kcal, 17 C; olive oil 884 kcal, 100 F.",
+    "Double-check each item: basis raw means raw-food values, never cooked values.",
+    "Use standard nutrition database values (USDA / Norwegian Matvaretabellen). Reply in English.",
+    "Return ONLY valid JSON:",
+    '{ "mealTitle": "short English title", "items": [ { "name": "Chicken breast", "grams": 200, "basis": "raw" | "dry" | "cooked" | "est", "kcalPer100g": 0, "proteinPer100g": 0, "carbsPer100g": 0, "fatPer100g": 0 } ] }',
+  ].join("\n");
+  const res = await fetch(GEMINI_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: base64Jpeg } }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+    }),
+  });
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = (payload as { error?: { message?: string } } | null)?.error?.message || `Gemini request failed (HTTP ${res.status}).`;
+    throw new Error(msg);
+  }
+  return parseMealResponse(extractGeminiText(payload));
+}

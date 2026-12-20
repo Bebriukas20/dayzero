@@ -15,3 +15,9 @@
 - Barcode/grams: all number fields are now comma-safe text inputs (iOS Norwegian keypad types "150,5", which type=number turned into an empty value -> 0 g -> disabled Log button). Open Food Facts string/comma nutrients ("1,2") no longer become 0. Confirm sheet is a noValidate form with a sticky Log button; scanner success callback handled once.
 - Gym weight inputs accept "82,5". Service worker cache bumped to v2.
 - Tests: 13 unit tests, Playwright E2E `e2e/barcode_flow.py` (390x844). Untracked tsconfig.tsbuildinfo.
+
+## 2026-12-20 — v1.2 Meal Photo
+- Food tab actions are now a 2x2 grid: Barcode, Label Photo, Meal Photo, Add Food.
+- Meal Photo: optional weights note + camera photo -> gemini-3.5-flash-lite splits the plate into items with basis raw/dry/cooked/est and per-100g macros (prompt carries raw vs cooked reference values). Editable confirm sheet: title, comma-safe grams per item, remove item, live totals, sticky Log Meal. Logs one entry per item ("Chicken breast (raw)") so the existing edit/delete works.
+- Live test with Mantas's key: note "200g raw chicken breast, 80g dry white rice, 100g broccoli" -> chicken 120 kcal/22.5 P per 100g (raw), rice 360 kcal (dry), total 562 kcal / 53.2 P / 69.8 C / 6.2 F. Without note it estimates cooked portions.
+- Tests: 15 unit tests, e2e/meal_photo.py + e2e/barcode_flow.py at 390x844. SW cache v3.

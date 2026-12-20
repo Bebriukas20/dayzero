@@ -95,6 +95,7 @@ export function FoodTab({
         consumed,
         localTime: ctx.localTime,
         timeOfDay: ctx.timeOfDay,
+        loggedFoods: Array.from(new Set(dayEntries.map((e) => e.name))),
         note: coachNote,
       });
       setSuggestions(res);
@@ -287,7 +288,7 @@ export function FoodTab({
               <div className="flex items-center gap-1 font-mono-num text-[11px] text-[#5A6260]">
                 <Clock className="h-3 w-3" />
                 <span>
-                  {timeCtx.localTime} · {summary.remaining.kcal > 0 ? `${summary.remaining.kcal} kcal left` : "At target"}
+                  {timeCtx.localTime} {timeCtx.timeOfDay} · {summary.remaining.kcal > 0 ? `${summary.remaining.kcal} kcal left` : "At target"}
                 </span>
               </div>
             </div>

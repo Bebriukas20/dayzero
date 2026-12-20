@@ -179,43 +179,50 @@ export interface FoodCoachInput {
   targets: MacroTargets;
   consumed: MacroTargets;
   localTime: string;
-  timeOfDay: string;
+  timeOfDay: string; // meal slot from getMealSlot
+  loggedFoods?: string[];
   note?: string;
 }
 
-export async function askFoodCoach(
-  apiKey: string,
-  input: FoodCoachInput
-): Promise<CoachSuggestion[]> {
-  const key = apiKey.trim();
-  if (!key) throw new Error("Add your Gemini API key in Settings first.");
+const SLOT_RULES: Record<string, string> = {
+  Morning: "Breakfast only: realistic Norwegian breakfast options (havregryn/porridge, skyr or yoghurt with berries, eggs, brødskive/knekkebrød with pålegg). No dinner dishes.",
+  "Midday/Lunch": "A real lunch or post-workout meal (e.g. chicken/fish/egg with rice, potatoes, wraps, salads, matpakke). Proper food, not just snacks.",
+  "Afternoon/Dinner": "A real dinner or post-workout meal (e.g. kyllingfilet, laks, kjøttdeig, potatoes, rice, pasta, vegetables).",
+  Evening: "Lighter, easy-to-digest food: small protein-led plates or snacks. No big heavy or greasy meals.",
+  "Late night": "Late night, close to sleep: ONLY light, sleep-friendly, low-sugar, low-fat, slow-digesting protein (cottage cheese, skyr, kvarg/quark, Kesam, a boiled egg, a glass of milk). NEVER heavy meals, fried or greasy food, sweets, desserts, juice, energy drinks, coffee or anything with caffeine.",
+};
 
-  const prompt = [
-    "You are a concise, practical nutrition assistant.",
-    `Current local time: ${input.localTime} (${input.timeOfDay}).`,
-    `Remaining daily budget: ${input.remaining.kcal} kcal, ${input.remaining.protein}g protein, ${input.remaining.carbs}g carbs, ${input.remaining.fat}g fat.`,
-    `Daily targets: ${input.targets.kcal} kcal, ${input.targets.protein}g P, ${input.targets.carbs}g C, ${input.targets.fat}g F.`,
+export function buildCoachPrompt(input: FoodCoachInput): string {
+  const r = input.remaining;
+  const gaps = [
+    { name: "protein", pct: input.targets.protein > 0 ? r.protein / input.targets.protein : 0 },
+    { name: "carbs", pct: input.targets.carbs > 0 ? r.carbs / input.targets.carbs : 0 },
+    { name: "fat", pct: input.targets.fat > 0 ? r.fat / input.targets.fat : 0 },
+  ].sort((x, y) => y.pct - x.pct);
+  const behind = gaps[0].pct > 0 ? gaps[0].name : "none";
+  const logged = (input.loggedFoods ?? []).map((f) => f.trim()).filter(Boolean);
+  const kcalLeft = Math.max(0, r.kcal);
+  return [
+    "You are a practical nutrition coach. Reply in English.",
+    `Local time: ${input.localTime}. Meal slot: ${input.timeOfDay}.`,
+    `Rule for this slot (strict): ${SLOT_RULES[input.timeOfDay] ?? SLOT_RULES.Evening}`,
+    `Remaining today: ${r.kcal} kcal, ${r.protein}g protein, ${r.carbs}g carbs, ${r.fat}g fat (targets ${input.targets.kcal} kcal, ${input.targets.protein}P/${input.targets.carbs}C/${input.targets.fat}F).`,
+    `Macro furthest behind target: ${behind}. Prioritise it in every suggestion.`,
+    `Every suggestion must be at most ${kcalLeft} kcal and must not push any macro far past its remaining amount.`,
+    logged.length ? `Already eaten today (do not repeat these foods): ${logged.join("; ")}.` : "Nothing logged yet today.",
     input.note?.trim() ? `User note: "${input.note.trim()}"` : "User note: none.",
     "",
-    "Give 3 concrete, everyday food or snack ideas that fit the remaining calories/macros and the time of day.",
-    "Reply in English. The user lives in Norway: suggest foods easily bought at Kiwi, Rema 1000, Coop, Extra or Spar (e.g. Skyr, cottage cheese, Kesam, eggs, kyllingfilet, laks, havregryn, knekkebrød, banana, berries, protein shake, nuts).",
-    "Keep each reason to one short plain sentence (max 14 words), no fluff.",
-    "Return ONLY valid JSON with this exact schema:",
-    "{",
-    '  "suggestions": [',
-    "    {",
-    '      "name": "Food or quick combo name",',
-    '      "portion": "e.g. 200g tub + 1 small banana",',
-    '      "grams": 280,',
-    '      "kcal": 240,',
-    '      "protein": 22,',
-    '      "carbs": 31,',
-    '      "fat": 2,',
-    '      "reason": "One short plain line why this fits the remaining macros and time."',
-    "    }",
-    "  ]",
-    "}",
+    "Give 3 concrete options with realistic portions, using foods easily bought at Kiwi, Rema 1000, Coop, Extra or Spar.",
+    "Each reason: one short plain sentence (max 14 words) naming why it fits the slot and the macros.",
+    "Return ONLY valid JSON:",
+    '{ "suggestions": [ { "name": "Food or combo", "portion": "e.g. 200g tub + 1 small banana", "grams": 280, "kcal": 240, "protein": 22, "carbs": 31, "fat": 2, "reason": "..." } ] }',
   ].join("\n");
+}
+
+export async function askFoodCoach(apiKey: string, input: FoodCoachInput): Promise<CoachSuggestion[]> {
+  const key = apiKey.trim();
+  if (!key) throw new Error("Add your Gemini API key in Settings first.");
+  const prompt = buildCoachPrompt(input);
 
   const res = await fetch(GEMINI_ENDPOINT, {
     method: "POST",

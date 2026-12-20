@@ -29,20 +29,22 @@ export function formatDayHeading(dateKey: string, todayKey: string = toDateKey()
   return `${weekday} · ${short}`;
 }
 
-export function getLocalTimeContext(now: Date = new Date()): {
-  localTime: string;
-  timeOfDay: "morning" | "midday" | "afternoon" | "evening" | "late night";
-} {
+export type MealSlot = "Morning" | "Midday/Lunch" | "Afternoon/Dinner" | "Evening" | "Late night";
+
+/** Morning 06:00-11:00, Midday/Lunch 11-15, Afternoon/Dinner 15-19, Evening 19-21:30, Late night 21:30-06. */
+export function getMealSlot(hours: number, minutes = 0): MealSlot {
+  const t = hours * 60 + minutes;
+  if (t >= 360 && t < 660) return "Morning";
+  if (t >= 660 && t < 900) return "Midday/Lunch";
+  if (t >= 900 && t < 1140) return "Afternoon/Dinner";
+  if (t >= 1140 && t < 1290) return "Evening";
+  return "Late night";
+}
+
+export function getLocalTimeContext(now: Date = new Date()): { localTime: string; timeOfDay: MealSlot } {
   const h = now.getHours();
-  const m = String(now.getMinutes()).padStart(2, "0");
-  const localTime = `${String(h).padStart(2, "0")}:${m}`;
-  let timeOfDay: "morning" | "midday" | "afternoon" | "evening" | "late night" = "evening";
-  if (h >= 5 && h < 11) timeOfDay = "morning";
-  else if (h >= 11 && h < 14) timeOfDay = "midday";
-  else if (h >= 14 && h < 17) timeOfDay = "afternoon";
-  else if (h >= 17 && h < 22) timeOfDay = "evening";
-  else timeOfDay = "late night";
-  return { localTime, timeOfDay };
+  const m = now.getMinutes();
+  return { localTime: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, timeOfDay: getMealSlot(h, m) };
 }
 
 export function makeId(prefix: string): string {

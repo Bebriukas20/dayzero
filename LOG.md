@@ -21,3 +21,7 @@
 - Meal Photo: optional weights note + camera photo -> gemini-3.5-flash-lite splits the plate into items with basis raw/dry/cooked/est and per-100g macros (prompt carries raw vs cooked reference values). Editable confirm sheet: title, comma-safe grams per item, remove item, live totals, sticky Log Meal. Logs one entry per item ("Chicken breast (raw)") so the existing edit/delete works.
 - Live test with Mantas's key: note "200g raw chicken breast, 80g dry white rice, 100g broccoli" -> chicken 120 kcal/22.5 P per 100g (raw), rice 360 kcal (dry), total 562 kcal / 53.2 P / 69.8 C / 6.2 F. Without note it estimates cooked portions.
 - Tests: 15 unit tests, e2e/meal_photo.py + e2e/barcode_flow.py at 390x844. SW cache v3.
+
+## 2026-12-20 — v1.3 Time-aware coach
+- "What should I eat?" now sends local time + meal slot (Morning 06-11, Midday/Lunch 11-15, Afternoon/Dinner 15-19, Evening 19-21:30, Late night 21:30-06), today's logged food names (no repeats), the macro furthest behind, and a hard kcal cap. Strict per-slot rules; late night = light slow protein only, no heavy/sugary/caffeine.
+- Live test 22:15 Late night, 180 kcal / 25 P left: quark 150g (98 kcal, 18 P), cottage cheese 1% 120g (116 kcal, 15 P), boiled egg (78 kcal). 17 unit tests. SW cache v4.

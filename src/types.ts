@@ -58,8 +58,67 @@ export interface WorkoutSession {
   updatedAt: string;
 }
 
+export type WeekdayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export interface WorkoutTemplateExercise {
+  id: string;
+  name: string;
+  targetSets?: number;
+  targetReps?: string;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  exercises: WorkoutTemplateExercise[];
+  updatedAt: string;
+}
+
+export type WeeklySchedule = Record<WeekdayKey, string | null>;
+
+export type FightActivityType =
+  | "sparring"
+  | "bag_work"
+  | "grappling"
+  | "conditioning"
+  | "cardio";
+
+export interface FightSession {
+  id: string;
+  date: string; // YYYY-MM-DD
+  activity: FightActivityType;
+  durationMin: number;
+  rounds?: string;
+  rpe: number; // 1..10
+  notes?: string;
+  loggedAt: string;
+}
+
+export interface SavedMealItem {
+  id: string;
+  name: string;
+  grams: number;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+}
+
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: SavedMealItem[];
+  updatedAt: string;
+}
+
+export type DayMode = "training" | "off";
+
 export interface AppSettings {
   targets: MacroTargets;
+  splitTrainingTargets?: boolean;
+  trainingTargets?: MacroTargets;
+  offDayTargets?: MacroTargets;
+  dayModeOverrides?: Record<string, DayMode>;
   geminiApiKey: string;
 }
 
@@ -69,6 +128,10 @@ export interface AppData {
   foods: FoodItem[];
   foodLogs: FoodLogEntry[];
   workouts: WorkoutSession[];
+  workoutTemplates: WorkoutTemplate[];
+  weeklySchedule: WeeklySchedule;
+  fightSessions: FightSession[];
+  savedMeals: SavedMeal[];
 }
 
 export interface LabelScanResult {
@@ -91,4 +154,4 @@ export interface CoachSuggestion {
   reason: string;
 }
 
-export type ActiveTab = "food" | "gym" | "settings";
+export type ActiveTab = "food" | "gym" | "month" | "settings";

@@ -14,7 +14,7 @@ interface MealPhotoModalProps {
   geminiApiKey: string;
   onClose: () => void;
   onOpenSettings: () => void;
-  onLogMeal: (items: MealItem[]) => void;
+  onLogMeal: (items: MealItem[], saveAsMealName?: string) => void;
 }
 
 export function MealPhotoModal({ geminiApiKey, onClose, onOpenSettings, onLogMeal }: MealPhotoModalProps) {
@@ -23,6 +23,7 @@ export function MealPhotoModal({ geminiApiKey, onClose, onOpenSettings, onLogMea
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [saveAsMeal, setSaveAsMeal] = useState(false);
   const [items, setItems] = useState<EditableItem[] | null>(null);
   const hasKey = geminiApiKey.trim().length > 0;
 
@@ -50,7 +51,7 @@ export function MealPhotoModal({ geminiApiKey, onClose, onOpenSettings, onLogMea
 
   function submit() {
     if (!canLog) return;
-    onLogMeal(live.filter((it) => it.grams > 0).map(({ key: _k, gramsText: _g, ...rest }) => rest));
+    onLogMeal(live.filter((it) => it.grams > 0).map(({ key: _k, gramsText: _g, ...rest }) => rest), saveAsMeal ? (title.trim() || "Saved Meal") : undefined);
     onClose();
   }
 
@@ -148,6 +149,16 @@ export function MealPhotoModal({ geminiApiKey, onClose, onOpenSettings, onLogMea
                 );
               })}
             </div>
+
+            <label className="flex items-center gap-2.5 text-xs font-medium text-[#0E1111]">
+              <input
+                type="checkbox"
+                checked={saveAsMeal}
+                onChange={(e) => setSaveAsMeal(e.target.checked)}
+                className="h-4 w-4 rounded border-[#D4D9D3] accent-[#E64815]"
+              />
+              Also save as a reusable Saved Meal
+            </label>
 
             <div className="sticky bottom-0 -mx-4 bg-white px-4 pt-2 pb-1">
               <button type="submit" disabled={!canLog} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E64815] px-4 py-3.5 text-sm font-semibold text-white active:bg-[#CC3E10] disabled:opacity-40">

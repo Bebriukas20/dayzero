@@ -1,21 +1,27 @@
-import { useEffect, useState } from "react";
-import { Dumbbell, Settings, Utensils } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, Dumbbell, Settings, Utensils } from "lucide-react";
 import type {
   ActiveTab,
   AppData,
   AppSettings,
   CoachSuggestion,
+  FightSession,
   FoodItem,
   FoodLogEntry,
+  SavedMeal,
+  WeekdayKey,
   WorkoutSession,
+  WorkoutTemplate,
 } from "./types";
 import { createEmptyAppData, defaultStorage } from "./lib/storage";
 import { makeId, toDateKey } from "./lib/date";
 import { calcMacrosForGrams, round1 } from "./lib/macros";
 import type { MealItem } from "./lib/gemini";
 import { mealItemLogName } from "./lib/meal";
+import { resolveDayTargets, swapScheduleDays } from "./lib/planner";
 import { FoodTab } from "./components/FoodTab";
 import { GymTab } from "./components/GymTab";
+import { MonthTab } from "./components/MonthTab";
 import { SettingsTab } from "./components/SettingsTab";
 import type { ConfirmFoodDraft } from "./components/ConfirmFoodSheet";
 
@@ -27,6 +33,20 @@ export function App() {
   useEffect(() => {
     defaultStorage.save(data);
   }, [data]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
+
+  const resolvedTargets = useMemo(
+    () => resolveDayTargets(selectedDate, data),
+    [selectedDate, data]
+  );
+
+  const todayFightSessions = useMemo(
+    () => data.fightSessions.filter((f) => f.date === selectedDate),
+    [data.fightSessions, selectedDate]
+  );
 
   function handleLogFood(draft: ConfirmFoodDraft & { saveToLibrary: boolean }) {
     const nowIso = new Date().toISOString();
@@ -129,7 +149,7 @@ export function App() {
     }));
   }
 
-  function handleLogMeal(items: MealItem[]) {
+  function handleLogMeal(items: MealItem[], saveAsMealName?: string) {
     const now = Date.now();
     const entries: FoodLogEntry[] = items.map((it, i) => {
       const m = calcMacrosForGrams(it, it.grams);
@@ -143,11 +163,100 @@ export function App() {
         proteinPer100g: it.proteinPer100g,
         carbsPer100g: it.carbsPer100g,
         fatPer100g: it.fatPer100g,
-        // keep plate order in the newest-first log
         loggedAt: new Date(now + (items.length - i)).toISOString(),
       };
     });
-    setData((prev) => ({ ...prev, foodLogs: [...entries, ...prev.foodLogs] }));
+
+    setData((prev) => {
+      let savedMeals = prev.savedMeals;
+      if (saveAsMealName && saveAsMealName.trim()) {
+        const meal: SavedMeal = {
+          id: makeId("meal"),
+          name: saveAsMealName.trim(),
+          items: items.map((it) => ({
+            id: makeId("smi"),
+            name: mealItemLogName(it),
+            grams: it.grams,
+            kcalPer100g: it.kcalPer100g,
+            proteinPer100g: it.proteinPer100g,
+            carbsPer100g: it.carbsPer100g,
+            fatPer100g: it.fatPer100g,
+          })),
+          updatedAt: new Date(now).toISOString(),
+        };
+        savedMeals = [meal, ...savedMeals];
+      }
+      return {
+        ...prev,
+        savedMeals,
+        foodLogs: [...entries, ...prev.foodLogs],
+      };
+    });
+  }
+
+  function handleLogSavedMeal(meal: SavedMeal) {
+    const now = Date.now();
+    const entries: FoodLogEntry[] = meal.items.map((it, i) => {
+      const m = calcMacrosForGrams(it, it.grams);
+      return {
+        id: makeId("log"),
+        date: selectedDate,
+        name: it.name,
+        grams: it.grams,
+        ...m,
+        kcalPer100g: it.kcalPer100g,
+        proteinPer100g: it.proteinPer100g,
+        carbsPer100g: it.carbsPer100g,
+        fatPer100g: it.fatPer100g,
+        loggedAt: new Date(now + (meal.items.length - i)).toISOString(),
+      };
+    });
+    setData((prev) => ({
+      ...prev,
+      foodLogs: [...entries, ...prev.foodLogs],
+    }));
+  }
+
+  function handleSaveMeal(meal: SavedMeal) {
+    setData((prev) => ({
+      ...prev,
+      savedMeals: [meal, ...prev.savedMeals.filter((m) => m.id !== meal.id)],
+    }));
+  }
+
+  function handleDeleteSavedMeal(mealId: string) {
+    setData((prev) => ({
+      ...prev,
+      savedMeals: prev.savedMeals.filter((m) => m.id !== mealId),
+    }));
+  }
+
+  function handleCopyEntries(sourceEntries: FoodLogEntry[]) {
+    const now = Date.now();
+    const copies: FoodLogEntry[] = sourceEntries.map((e, i) => ({
+      ...e,
+      id: makeId("log"),
+      date: selectedDate,
+      loggedAt: new Date(now + (sourceEntries.length - i)).toISOString(),
+    }));
+    setData((prev) => ({
+      ...prev,
+      foodLogs: [...copies, ...prev.foodLogs],
+    }));
+  }
+
+  function handleToggleDayMode() {
+    const nextMode = resolvedTargets.mode === "training" ? "off" : "training";
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        dayModeOverrides: {
+          ...(prev.settings.dayModeOverrides ?? {}),
+          [selectedDate]: nextMode,
+        },
+      },
+    }));
   }
 
   function handleUpdateEntryGrams(entryId: string, grams: number) {
@@ -199,6 +308,61 @@ export function App() {
     });
   }
 
+  function handleSaveTemplate(template: WorkoutTemplate) {
+    setData((prev) => {
+      const exists = prev.workoutTemplates.some((t) => t.id === template.id);
+      const workoutTemplates = exists
+        ? prev.workoutTemplates.map((t) => (t.id === template.id ? template : t))
+        : [template, ...prev.workoutTemplates];
+      return { ...prev, workoutTemplates };
+    });
+  }
+
+  function handleDeleteTemplate(templateId: string) {
+    setData((prev) => {
+      const nextSched = { ...prev.weeklySchedule };
+      (Object.keys(nextSched) as WeekdayKey[]).forEach((k) => {
+        if (nextSched[k] === templateId) nextSched[k] = null;
+      });
+      return {
+        ...prev,
+        workoutTemplates: prev.workoutTemplates.filter((t) => t.id !== templateId),
+        weeklySchedule: nextSched,
+      };
+    });
+  }
+
+  function handleAssignDay(day: WeekdayKey, templateId: string | null) {
+    setData((prev) => ({
+      ...prev,
+      weeklySchedule: {
+        ...prev.weeklySchedule,
+        [day]: templateId,
+      },
+    }));
+  }
+
+  function handleSwapDays(dayA: WeekdayKey, dayB: WeekdayKey) {
+    setData((prev) => ({
+      ...prev,
+      weeklySchedule: swapScheduleDays(prev.weeklySchedule, dayA, dayB),
+    }));
+  }
+
+  function handleAddFightSession(session: FightSession) {
+    setData((prev) => ({
+      ...prev,
+      fightSessions: [session, ...prev.fightSessions],
+    }));
+  }
+
+  function handleDeleteFightSession(id: string) {
+    setData((prev) => ({
+      ...prev,
+      fightSessions: prev.fightSessions.filter((f) => f.id !== id),
+    }));
+  }
+
   function handleUpdateSettings(settings: AppSettings) {
     setData((prev) => ({ ...prev, settings }));
   }
@@ -215,6 +379,7 @@ export function App() {
   const tabs: Array<{ id: ActiveTab; label: string; icon: typeof Utensils }> = [
     { id: "food", label: "Food", icon: Utensils },
     { id: "gym", label: "Gym", icon: Dumbbell },
+    { id: "month", label: "Month", icon: CalendarDays },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -225,13 +390,22 @@ export function App() {
           <FoodTab
             selectedDate={selectedDate}
             onChangeDate={setSelectedDate}
-            targets={data.settings.targets}
+            targets={resolvedTargets.targets}
+            dayMode={resolvedTargets.mode}
+            splitTargetsEnabled={resolvedTargets.splitEnabled}
+            onToggleDayMode={handleToggleDayMode}
+            todayFightSessions={todayFightSessions}
             geminiApiKey={data.settings.geminiApiKey}
             foods={data.foods}
             foodLogs={data.foodLogs}
+            savedMeals={data.savedMeals}
             onLogFood={handleLogFood}
             onLogCoachSuggestion={handleLogCoachSuggestion}
             onLogMeal={handleLogMeal}
+            onLogSavedMeal={handleLogSavedMeal}
+            onSaveMeal={handleSaveMeal}
+            onDeleteSavedMeal={handleDeleteSavedMeal}
+            onCopyEntries={handleCopyEntries}
             onUpdateEntryGrams={handleUpdateEntryGrams}
             onDeleteEntry={handleDeleteEntry}
             onOpenSettings={() => setActiveTab("settings")}
@@ -242,7 +416,26 @@ export function App() {
             selectedDate={selectedDate}
             onChangeDate={setSelectedDate}
             workouts={data.workouts}
+            templates={data.workoutTemplates}
+            weeklySchedule={data.weeklySchedule}
+            fightSessions={data.fightSessions}
             onUpsertWorkout={handleUpsertWorkout}
+            onSaveTemplate={handleSaveTemplate}
+            onDeleteTemplate={handleDeleteTemplate}
+            onAssignDay={handleAssignDay}
+            onSwapDays={handleSwapDays}
+            onAddFightSession={handleAddFightSession}
+            onDeleteFightSession={handleDeleteFightSession}
+          />
+        )}
+        {activeTab === "month" && (
+          <MonthTab
+            data={data}
+            selectedDate={selectedDate}
+            onJumpToDate={(date, tab) => {
+              setSelectedDate(date);
+              setActiveTab(tab);
+            }}
           />
         )}
         {activeTab === "settings" && (
@@ -260,7 +453,7 @@ export function App() {
         aria-label="Primary navigation"
         className="safe-bottom fixed right-0 bottom-0 left-0 z-40 mx-auto max-w-[480px] border-t border-[#E2E5E0] bg-white"
       >
-        <div className="grid grid-cols-3 px-2 pt-1.5">
+        <div className="grid grid-cols-4 px-2 pt-1.5">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;

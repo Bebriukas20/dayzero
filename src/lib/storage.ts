@@ -1,4 +1,20 @@
-import type { AppData, FoodItem, FoodLogEntry, FoodSource, MacroTargets, WorkoutSession } from "../types";
+import type {
+  AppData,
+  DayMode,
+  FightActivityType,
+  FightSession,
+  FoodItem,
+  FoodLogEntry,
+  FoodSource,
+  MacroTargets,
+  SavedMeal,
+  SavedMealItem,
+  WeeklySchedule,
+  WorkoutSession,
+  WorkoutTemplate,
+  WorkoutTemplateExercise,
+} from "../types";
+import { createEmptyWeeklySchedule, WEEKDAYS } from "./planner";
 
 export const STORAGE_KEY = "kcal_lift_data_v1";
 
@@ -19,6 +35,10 @@ export function createEmptyAppData(): AppData {
     foods: [],
     foodLogs: [],
     workouts: [],
+    workoutTemplates: [],
+    weeklySchedule: createEmptyWeeklySchedule(),
+    fightSessions: [],
+    savedMeals: [],
   };
 }
 
@@ -38,6 +58,27 @@ function asString(val: unknown, fallback = ""): string {
   return typeof val === "string" ? val : fallback;
 }
 
+function parseMacroTargets(raw: unknown, fallback: MacroTargets): MacroTargets {
+  if (!raw || typeof raw !== "object") return { ...fallback };
+  const t = raw as Record<string, unknown>;
+  return {
+    kcal: Math.round(asNonNegNumber(t.kcal, fallback.kcal)),
+    protein: asNonNegNumber(t.protein, fallback.protein),
+    carbs: asNonNegNumber(t.carbs, fallback.carbs),
+    fat: asNonNegNumber(t.fat, fallback.fat),
+  };
+}
+
+const VALID_FIGHT_ACTIVITIES = new Set<FightActivityType>([
+  "sparring",
+  "bag_work",
+  "grappling",
+  "conditioning",
+  "cardio",
+]);
+
+const DATE_RE = new RegExp("^\\d{4}-\\d{2}-\\d{2}$");
+
 export function validateAppData(raw: unknown): AppData {
   if (!raw || typeof raw !== "object") {
     throw new Error("Backup file must be a JSON object.");
@@ -50,16 +91,8 @@ export function validateAppData(raw: unknown): AppData {
   const rawSettings = (obj.settings && typeof obj.settings === "object"
     ? obj.settings
     : {}) as Record<string, unknown>;
-  const rawTargets = (rawSettings.targets && typeof rawSettings.targets === "object"
-    ? rawSettings.targets
-    : {}) as Record<string, unknown>;
 
-  const targets: MacroTargets = {
-    kcal: Math.round(asNonNegNumber(rawTargets.kcal, DEFAULT_TARGETS.kcal)),
-    protein: asNonNegNumber(rawTargets.protein, DEFAULT_TARGETS.protein),
-    carbs: asNonNegNumber(rawTargets.carbs, DEFAULT_TARGETS.carbs),
-    fat: asNonNegNumber(rawTargets.fat, DEFAULT_TARGETS.fat),
-  };
+  const targets = parseMacroTargets(rawSettings.targets, DEFAULT_TARGETS);
 
   if (!Array.isArray(obj.foods) || !Array.isArray(obj.foodLogs) || !Array.isArray(obj.workouts)) {
     throw new Error("Backup file is missing foods, foodLogs, or workouts arrays.");
@@ -103,7 +136,7 @@ export function validateAppData(raw: unknown): AppData {
       fatPer100g: e.fatPer100g !== undefined ? asNonNegNumber(e.fatPer100g) : undefined,
       loggedAt: asString(e.loggedAt, new Date().toISOString()),
     }))
-    .filter((e) => e.id.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.name.length > 0);
+    .filter((e) => e.id.length > 0 && DATE_RE.test(e.date) && e.name.length > 0);
 
   const workouts: WorkoutSession[] = obj.workouts
     .filter((w): w is Record<string, unknown> => Boolean(w && typeof w === "object"))
@@ -135,17 +168,137 @@ export function validateAppData(raw: unknown): AppData {
         updatedAt: asString(w.updatedAt, new Date().toISOString()),
       };
     })
-    .filter((w) => w.id.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(w.date));
+    .filter((w) => w.id.length > 0 && DATE_RE.test(w.date));
+
+  // v2 fields — all optional in v1 backups for seamless backward compatibility
+  const workoutTemplates: WorkoutTemplate[] = Array.isArray(obj.workoutTemplates)
+    ? obj.workoutTemplates
+        .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === "object"))
+        .map((t) => {
+          const exercises: WorkoutTemplateExercise[] = Array.isArray(t.exercises)
+            ? t.exercises
+                .filter((ex): ex is Record<string, unknown> => Boolean(ex && typeof ex === "object"))
+                .map((ex) => ({
+                  id: asString(ex.id),
+                  name: asString(ex.name).trim(),
+                  targetSets:
+                    ex.targetSets !== undefined && asNonNegNumber(ex.targetSets) > 0
+                      ? Math.round(asNonNegNumber(ex.targetSets))
+                      : undefined,
+                  targetReps:
+                    typeof ex.targetReps === "string" && ex.targetReps.trim()
+                      ? ex.targetReps.trim()
+                      : undefined,
+                }))
+                .filter((ex) => ex.id.length > 0 && ex.name.length > 0)
+            : [];
+          return {
+            id: asString(t.id),
+            name: asString(t.name).trim(),
+            exercises,
+            updatedAt: asString(t.updatedAt, new Date().toISOString()),
+          };
+        })
+        .filter((t) => t.id.length > 0 && t.name.length > 0)
+    : [];
+
+  const templateIdSet = new Set(workoutTemplates.map((t) => t.id));
+  const weeklySchedule: WeeklySchedule = createEmptyWeeklySchedule();
+  if (obj.weeklySchedule && typeof obj.weeklySchedule === "object") {
+    const rawSched = obj.weeklySchedule as Record<string, unknown>;
+    for (const wd of WEEKDAYS) {
+      const val = rawSched[wd.key];
+      weeklySchedule[wd.key] =
+        typeof val === "string" && templateIdSet.has(val) ? val : null;
+    }
+  }
+
+  const fightSessions: FightSession[] = Array.isArray(obj.fightSessions)
+    ? obj.fightSessions
+        .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === "object"))
+        .map((f) => {
+          const act = asString(f.activity) as FightActivityType;
+          const rpeRaw = Math.round(asNonNegNumber(f.rpe, 7));
+          const rpe = Math.min(10, Math.max(1, rpeRaw || 7));
+          return {
+            id: asString(f.id),
+            date: asString(f.date),
+            activity: VALID_FIGHT_ACTIVITIES.has(act) ? act : "conditioning",
+            durationMin: asNonNegNumber(f.durationMin),
+            rounds:
+              typeof f.rounds === "string" && f.rounds.trim() ? f.rounds.trim() : undefined,
+            rpe,
+            notes: typeof f.notes === "string" && f.notes.trim() ? f.notes.trim() : undefined,
+            loggedAt: asString(f.loggedAt, new Date().toISOString()),
+          };
+        })
+        .filter((f) => f.id.length > 0 && DATE_RE.test(f.date) && f.durationMin > 0)
+    : [];
+
+  const savedMeals: SavedMeal[] = Array.isArray(obj.savedMeals)
+    ? obj.savedMeals
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+        .map((m) => {
+          const items: SavedMealItem[] = Array.isArray(m.items)
+            ? m.items
+                .filter((it): it is Record<string, unknown> => Boolean(it && typeof it === "object"))
+                .map((it) => ({
+                  id: asString(it.id),
+                  name: asString(it.name).trim(),
+                  grams: asNonNegNumber(it.grams),
+                  kcalPer100g: asNonNegNumber(it.kcalPer100g),
+                  proteinPer100g: asNonNegNumber(it.proteinPer100g),
+                  carbsPer100g: asNonNegNumber(it.carbsPer100g),
+                  fatPer100g: asNonNegNumber(it.fatPer100g),
+                }))
+                .filter((it) => it.id.length > 0 && it.name.length > 0 && it.grams > 0)
+            : [];
+          return {
+            id: asString(m.id),
+            name: asString(m.name).trim(),
+            items,
+            updatedAt: asString(m.updatedAt, new Date().toISOString()),
+          };
+        })
+        .filter((m) => m.id.length > 0 && m.name.length > 0 && m.items.length > 0)
+    : [];
+
+  const splitTrainingTargets = rawSettings.splitTrainingTargets === true;
+  const settings: AppData["settings"] = {
+    targets,
+    geminiApiKey: asString(rawSettings.geminiApiKey).trim(),
+  };
+  if (splitTrainingTargets) {
+    settings.splitTrainingTargets = true;
+  }
+  if (rawSettings.trainingTargets && typeof rawSettings.trainingTargets === "object") {
+    settings.trainingTargets = parseMacroTargets(rawSettings.trainingTargets, targets);
+  }
+  if (rawSettings.offDayTargets && typeof rawSettings.offDayTargets === "object") {
+    settings.offDayTargets = parseMacroTargets(rawSettings.offDayTargets, targets);
+  }
+  if (rawSettings.dayModeOverrides && typeof rawSettings.dayModeOverrides === "object") {
+    const overrides: Record<string, DayMode> = {};
+    for (const [k, v] of Object.entries(rawSettings.dayModeOverrides as Record<string, unknown>)) {
+      if (DATE_RE.test(k) && (v === "training" || v === "off")) {
+        overrides[k] = v;
+      }
+    }
+    if (Object.keys(overrides).length > 0) {
+      settings.dayModeOverrides = overrides;
+    }
+  }
 
   return {
     version: 1,
-    settings: {
-      targets,
-      geminiApiKey: asString(rawSettings.geminiApiKey).trim(),
-    },
+    settings,
     foods,
     foodLogs,
     workouts,
+    workoutTemplates,
+    weeklySchedule,
+    fightSessions,
+    savedMeals,
   };
 }
 

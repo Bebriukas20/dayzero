@@ -7,6 +7,10 @@ Fast, local-first daily calorie/macro tracker, AI meal coach, and gym progressio
 - **Barcode & Grocery Search:** Rear camera barcode scanner (`html5-qrcode`) + manual EAN/text lookup via Open Food Facts, cached locally.
 - **AI Nutrition Label Scan:** Take a photo of any nutrition label (resized on-device) and extract editable per-100g values with Gemini Flash (`gemini-2.5-flash`).
 - **AI "What should I eat?" Coach:** Sends remaining kcal/macros, local time of day, and an optional note to Gemini Flash for 2–3 concrete meal/snack ideas with 1-tap logging.
+- **Saved Meals & Copy Yesterday:** Save reusable multi-item meals (from today's log, Meal Photo, or builder) for 1-tap logging, and copy yesterday's entries in 1 tap.
+- **Weekly Calendar & Rest Timer:** Mon–Sun workout planner with custom Saved Workouts, Off Days, 2-tap Swap, 1-tap Start Workout, and built-in rest timer.
+- **Fight & Conditioning + Split Targets:** Log Sparring, Bag Work, Grappling, Conditioning, and Cardio; optional Training Day vs. Off Day macro targets.
+- **Monthly Overview:** Full-month calendar grid, tappable day breakdown, monthly training/fight/PR totals, and nutrition averages + on-target %.
 - **Gym Progress:** Log sets (kg × reps), see your previous session numbers while lifting, and track PRs (heaviest weight, Epley est. 1RM, best set volume) with a progression chart.
 - **On-Device Storage & Backup:** Zero login friction; each phone stores its own data locally behind a clean `StorageAdapter` interface, with 1-tap JSON export/import.
 

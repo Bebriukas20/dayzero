@@ -125,6 +125,101 @@ export function SettingsTab({
         </div>
       </section>
 
+
+      {/* Training Day vs Off Day Targets */}
+      <section className="space-y-3 rounded-2xl border border-[#E2E5E0] bg-white p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#0E1111]">
+              Training vs. Off-Day Targets
+            </h2>
+            <p className="mt-0.5 text-xs text-[#5A6260]">
+              Auto-switches from your weekly calendar &amp; logged sessions.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(data.settings.splitTrainingTargets)}
+            onClick={() => {
+              const nextEnabled = !data.settings.splitTrainingTargets;
+              onUpdateSettings({
+                ...data.settings,
+                splitTrainingTargets: nextEnabled,
+                trainingTargets: data.settings.trainingTargets ?? { ...targets },
+                offDayTargets: data.settings.offDayTargets ?? {
+                  kcal: Math.max(1200, targets.kcal - 300),
+                  protein: targets.protein,
+                  carbs: Math.max(60, targets.carbs - 65),
+                  fat: targets.fat,
+                },
+              });
+            }}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+              data.settings.splitTrainingTargets ? "bg-[#E64815]" : "bg-[#D4D9D3]"
+            }`}
+          >
+            <span
+              className={`block h-5 w-5 rounded-full bg-white transition-transform ${
+                data.settings.splitTrainingTargets ? "translate-x-5.5" : "translate-x-0.5"
+              }`}
+            />
+          </button>
+        </div>
+
+        {data.settings.splitTrainingTargets && (
+          <div className="space-y-3 border-t border-[#E2E5E0] pt-3">
+            {(
+              [
+                { group: "trainingTargets" as const, title: "Training Day" },
+                { group: "offDayTargets" as const, title: "Off Day" },
+              ] as const
+            ).map(({ group, title }) => {
+              const grp = data.settings[group] ?? targets;
+              return (
+                <div key={group} className="space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#0E1111]">
+                    {title}
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(
+                      [
+                        { key: "kcal" as const, label: "kcal" },
+                        { key: "protein" as const, label: "Prot g" },
+                        { key: "carbs" as const, label: "Carb g" },
+                        { key: "fat" as const, label: "Fat g" },
+                      ] as const
+                    ).map((f) => (
+                      <div key={f.key}>
+                        <label className="mb-1 block text-[11px] font-medium text-[#5A6260]">
+                          {f.label}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={grp[f.key] || ""}
+                          onChange={(e) => {
+                            const val = Math.max(0, parseNum(e.target.value) || 0);
+                            onUpdateSettings({
+                              ...data.settings,
+                              [group]: {
+                                ...grp,
+                                [f.key]: f.key === "kcal" ? Math.round(val) : val,
+                              },
+                            });
+                          }}
+                          className="w-full rounded-lg border border-[#D4D9D3] bg-[#F9FAF8] px-2 py-2 font-mono-num text-sm font-semibold text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Gemini API Key */}
       <section className="space-y-3 rounded-2xl border border-[#E2E5E0] bg-white p-4">
         <div className="flex items-center gap-2">
@@ -171,7 +266,7 @@ export function SettingsTab({
         </h2>
         <p className="text-xs leading-relaxed text-[#5A6260]">
           All logs live locally on this device ({data.foodLogs.length} food entries ·{" "}
-          {data.foods.length} saved foods · {data.workouts.length} workouts). Export a JSON backup anytime.
+          {data.foods.length} saved foods · {data.workouts.length} workouts · {data.fightSessions.length} fight/cond. · {data.savedMeals.length} saved meals). Export a JSON backup anytime.
         </p>
 
         <div className="grid grid-cols-2 gap-2">

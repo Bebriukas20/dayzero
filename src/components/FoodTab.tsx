@@ -5,7 +5,9 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Bookmark,
   Clock,
+  Copy,
   Loader2,
   Pencil,
   Plus,
@@ -14,7 +16,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import type { CoachSuggestion, FoodItem, FoodLogEntry, MacroTargets } from "../types";
+import type { CoachSuggestion, DayMode, FightSession, FoodItem, FoodLogEntry, MacroTargets, SavedMeal } from "../types";
 import { formatDayHeading, getLocalTimeContext, shiftDateKey, toDateKey } from "../lib/date";
 import { calcDailyMacroSummary, calcMacrosForGrams, sumDailyMacros, parseNum } from "../lib/macros";
 import { askFoodCoach } from "../lib/gemini";
@@ -22,6 +24,9 @@ import { BarcodeModal } from "./BarcodeModal";
 import { LabelPhotoModal } from "./LabelPhotoModal";
 import { FoodAddModal } from "./FoodAddModal";
 import { MealPhotoModal } from "./MealPhotoModal";
+import { SavedMealsModal } from "./SavedMealsModal";
+import { CopyYesterdayModal } from "./CopyYesterdayModal";
+import { formatFightSessionSummary } from "../lib/planner";
 import type { MealItem } from "../lib/gemini";
 import type { ConfirmFoodDraft } from "./ConfirmFoodSheet";
 
@@ -29,12 +34,21 @@ interface FoodTabProps {
   selectedDate: string;
   onChangeDate: (date: string) => void;
   targets: MacroTargets;
+  dayMode: DayMode;
+  splitTargetsEnabled: boolean;
+  onToggleDayMode: () => void;
+  todayFightSessions: FightSession[];
   geminiApiKey: string;
   foods: FoodItem[];
   foodLogs: FoodLogEntry[];
+  savedMeals: SavedMeal[];
   onLogFood: (draft: ConfirmFoodDraft & { saveToLibrary: boolean }) => void;
   onLogCoachSuggestion: (suggestion: CoachSuggestion) => void;
-  onLogMeal: (items: MealItem[]) => void;
+  onLogMeal: (items: MealItem[], saveAsMealName?: string) => void;
+  onLogSavedMeal: (meal: SavedMeal) => void;
+  onSaveMeal: (meal: SavedMeal) => void;
+  onDeleteSavedMeal: (mealId: string) => void;
+  onCopyEntries: (entries: FoodLogEntry[]) => void;
   onUpdateEntryGrams: (entryId: string, grams: number) => void;
   onDeleteEntry: (entryId: string) => void;
   onOpenSettings: () => void;
@@ -44,17 +58,26 @@ export function FoodTab({
   selectedDate,
   onChangeDate,
   targets,
+  dayMode,
+  splitTargetsEnabled,
+  onToggleDayMode,
+  todayFightSessions,
   geminiApiKey,
   foods,
   foodLogs,
+  savedMeals,
   onLogFood,
   onLogCoachSuggestion,
   onLogMeal,
+  onLogSavedMeal,
+  onSaveMeal,
+  onDeleteSavedMeal,
+  onCopyEntries,
   onUpdateEntryGrams,
   onDeleteEntry,
   onOpenSettings,
 }: FoodTabProps) {
-  const [activeModal, setActiveModal] = useState<"barcode" | "label" | "meal" | "add" | null>(null);
+  const [activeModal, setActiveModal] = useState<"barcode" | "label" | "meal" | "add" | "saved-meals" | "save-today" | "copy-yesterday" | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editGrams, setEditGrams] = useState("");
 
@@ -66,6 +89,14 @@ export function FoodTab({
   const [suggestions, setSuggestions] = useState<CoachSuggestion[]>([]);
 
   const todayKey = toDateKey();
+  const yesterdayKey = shiftDateKey(selectedDate, -1);
+  const yesterdayEntries = useMemo(
+    () =>
+      foodLogs
+        .filter((e) => e.date === yesterdayKey)
+        .sort((a, b) => a.loggedAt.localeCompare(b.loggedAt)),
+    [foodLogs, yesterdayKey]
+  );
   const dayEntries = useMemo(
     () =>
       foodLogs
@@ -96,6 +127,8 @@ export function FoodTab({
         localTime: ctx.localTime,
         timeOfDay: ctx.timeOfDay,
         loggedFoods: Array.from(new Set(dayEntries.map((e) => e.name))),
+        dayMode: splitTargetsEnabled ? dayMode : undefined,
+        fightSessions: todayFightSessions.map(formatFightSessionSummary),
         note: coachNote,
       });
       setSuggestions(res);
@@ -184,8 +217,24 @@ export function FoodTab({
       <section className="rounded-2xl bg-[#111414] p-4 text-white">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9BA3A0]">
-              {summary.progress.kcal.isOver ? "Over Daily Target" : "Remaining Today"}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9BA3A0]">
+                {summary.progress.kcal.isOver ? "Over Daily Target" : "Remaining Today"}
+              </span>
+              {splitTargetsEnabled && (
+                <button
+                  type="button"
+                  onClick={onToggleDayMode}
+                  title="Tap to switch between Training Day and Off Day target"
+                  className={`rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                    dayMode === "training"
+                      ? "bg-[#E64815] text-white"
+                      : "border border-[#333A3A] bg-[#1F2424] text-[#C5CCC9]"
+                  }`}
+                >
+                  {dayMode === "training" ? "Training Day" : "Off Day"}
+                </button>
+              )}
             </div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span
@@ -391,15 +440,28 @@ export function FoodTab({
 
       {/* Logged Entries for Selected Day */}
       <section className="space-y-2">
-        <div className="flex items-center justify-between px-0.5">
+        <div className="flex items-center justify-between gap-2 px-0.5">
           <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#5A6260]">
             Food Log ({dayEntries.length})
           </h2>
-          {dayEntries.length > 0 && (
-            <span className="font-mono-num text-xs font-medium text-[#5A6260]">
-              {consumed.kcal} kcal total
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveModal("saved-meals")}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E5E0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0E1111] active:bg-[#F5F6F4]"
+            >
+              <Bookmark className="h-3 w-3 text-[#E64815]" />
+              Saved Meals{savedMeals.length > 0 ? ` (${savedMeals.length})` : ""}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveModal("copy-yesterday")}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E5E0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0E1111] active:bg-[#F5F6F4]"
+            >
+              <Copy className="h-3 w-3 text-[#5A6260]" />
+              Copy Yesterday
+            </button>
+          </div>
         </div>
 
         {dayEntries.length === 0 ? (
@@ -518,6 +580,26 @@ export function FoodTab({
           onClose={() => setActiveModal(null)}
           onOpenSettings={onOpenSettings}
           onLogMeal={onLogMeal}
+        />
+      )}
+      {(activeModal === "saved-meals" || activeModal === "save-today") && (
+        <SavedMealsModal
+          savedMeals={savedMeals}
+          savedFoods={foods}
+          todayEntries={dayEntries}
+          initialMode={activeModal === "save-today" ? "from_today" : "list"}
+          onClose={() => setActiveModal(null)}
+          onLogSavedMeal={onLogSavedMeal}
+          onSaveMeal={onSaveMeal}
+          onDeleteSavedMeal={onDeleteSavedMeal}
+        />
+      )}
+      {activeModal === "copy-yesterday" && (
+        <CopyYesterdayModal
+          yesterdayDate={yesterdayKey}
+          entries={yesterdayEntries}
+          onClose={() => setActiveModal(null)}
+          onCopyEntries={onCopyEntries}
         />
       )}
       {activeModal === "add" && (

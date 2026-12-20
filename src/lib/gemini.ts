@@ -143,7 +143,7 @@ export async function scanNutritionLabel(
     "}",
     "If the label only shows kJ, convert kJ to kcal by dividing by 4.184.",
     "If the label only shows per serving, convert to per 100g using the serving weight.",
-  ].join("\n");
+  ].filter((line, idx, arr) => line !== "" || (idx > 0 && arr[idx - 1] !== "")).join("\n");
 
   const res = await fetch(GEMINI_ENDPOINT, {
     method: "POST",
@@ -181,6 +181,8 @@ export interface FoodCoachInput {
   localTime: string;
   timeOfDay: string; // meal slot from getMealSlot
   loggedFoods?: string[];
+  dayMode?: "training" | "off";
+  fightSessions?: string[];
   note?: string;
 }
 
@@ -209,6 +211,10 @@ export function buildCoachPrompt(input: FoodCoachInput): string {
     `Remaining today: ${r.kcal} kcal, ${r.protein}g protein, ${r.carbs}g carbs, ${r.fat}g fat (targets ${input.targets.kcal} kcal, ${input.targets.protein}P/${input.targets.carbs}C/${input.targets.fat}F).`,
     `Macro furthest behind target: ${behind}. Prioritise it in every suggestion.`,
     `Every suggestion must be at most ${kcalLeft} kcal and must not push any macro far past its remaining amount.`,
+    input.dayMode ? `Day type: ${input.dayMode === "training" ? "Training Day" : "Off Day"}.` : "",
+    input.fightSessions && input.fightSessions.length > 0
+      ? `Fight / conditioning logged today: ${input.fightSessions.join("; ")}. Factor this training load into recovery.`
+      : "",
     logged.length ? `Already eaten today (do not repeat these foods): ${logged.join("; ")}.` : "Nothing logged yet today.",
     input.note?.trim() ? `User note: "${input.note.trim()}"` : "User note: none.",
     "",

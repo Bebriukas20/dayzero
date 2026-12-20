@@ -1,9 +1,9 @@
-import { parseNum } from "../lib/macros";
 import { useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Dumbbell,
+  Flame,
   History,
   Plus,
   Trash2,
@@ -11,7 +11,13 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import type { WorkoutSession } from "../types";
+import type {
+  FightSession,
+  WeekdayKey,
+  WeeklySchedule,
+  WorkoutSession,
+  WorkoutTemplate,
+} from "../types";
 import { formatDayHeading, formatShortDate, makeId, shiftDateKey, toDateKey } from "../lib/date";
 import {
   COMMON_EXERCISES,
@@ -22,22 +28,46 @@ import {
   getPreviousExerciseSession,
   normalizeExerciseName,
 } from "../lib/gym";
+import { parseNum } from "../lib/macros";
+import { WeeklyCalendarCard } from "./WeeklyCalendarCard";
+import { WorkoutTemplatesModal } from "./WorkoutTemplatesModal";
+import { RestTimerBar } from "./RestTimerBar";
+import { FightLogView } from "./FightLogView";
 
 interface GymTabProps {
   selectedDate: string;
   onChangeDate: (date: string) => void;
   workouts: WorkoutSession[];
+  templates: WorkoutTemplate[];
+  weeklySchedule: WeeklySchedule;
+  fightSessions: FightSession[];
   onUpsertWorkout: (session: WorkoutSession) => void;
+  onSaveTemplate: (template: WorkoutTemplate) => void;
+  onDeleteTemplate: (templateId: string) => void;
+  onAssignDay: (day: WeekdayKey, templateId: string | null) => void;
+  onSwapDays: (dayA: WeekdayKey, dayB: WeekdayKey) => void;
+  onAddFightSession: (session: FightSession) => void;
+  onDeleteFightSession: (id: string) => void;
 }
 
 export function GymTab({
   selectedDate,
   onChangeDate,
   workouts,
+  templates,
+  weeklySchedule,
+  fightSessions,
   onUpsertWorkout,
+  onSaveTemplate,
+  onDeleteTemplate,
+  onAssignDay,
+  onSwapDays,
+  onAddFightSession,
+  onDeleteFightSession,
 }: GymTabProps) {
-  const [view, setView] = useState<"log" | "progress">("log");
+  const [view, setView] = useState<"log" | "fight" | "progress">("log");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [customExercise, setCustomExercise] = useState("");
   const [selectedProgressExercise, setSelectedProgressExercise] = useState<string>("");
 
@@ -84,6 +114,39 @@ export function GymTab({
       exercises: [],
       updatedAt: new Date().toISOString(),
     };
+  }
+
+  function handleStartTemplate(template: WorkoutTemplate) {
+    const session = ensureSession();
+    const existingKeys = new Set(session.exercises.map((e) => normalizeExerciseName(e.name)));
+    const added = template.exercises
+      .filter((te) => !existingKeys.has(normalizeExerciseName(te.name)))
+      .map((te) => {
+        const prev = getPreviousExerciseSession(workouts, te.name, selectedDate);
+        const setCount = Math.max(1, Math.min(8, te.targetSets ?? (prev?.sets.length || 3)));
+        const sets = Array.from({ length: setCount }).map((_, idx) => {
+          const ref = prev?.sets[idx] ?? prev?.sets[prev.sets.length - 1];
+          return {
+            id: makeId("set"),
+            weightKg: ref?.weightKg ?? 0,
+            reps: ref?.reps ?? (parseNum(te.targetReps?.split("-")[0] ?? "") || 0),
+          };
+        });
+        return {
+          id: makeId("ex"),
+          name: te.name,
+          sets,
+        };
+      });
+
+    if (added.length > 0) {
+      onUpsertWorkout({
+        ...session,
+        exercises: [...session.exercises, ...added],
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    setView("log");
   }
 
   function addExercise(name: string) {
@@ -211,18 +274,18 @@ export function GymTab({
 
   return (
     <div className="space-y-4">
-      {/* Header + Sub-mode switcher */}
+      {/* Header + Date Switcher */}
       <div className="flex items-center justify-between">
         <div>
           <div className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#5A6260]">
-            Gym Progress
+            Gym &amp; Fight Log
           </div>
           <h1 className="font-display text-xl font-extrabold tracking-tight text-[#0E1111]">
-            {view === "log" ? formatDayHeading(selectedDate, todayKey) : "PRs & Progression"}
+            {view === "progress" ? "PRs & Progression" : formatDayHeading(selectedDate, todayKey)}
           </h1>
         </div>
 
-        {view === "log" && (
+        {view !== "progress" && (
           <div className="flex items-center gap-1 rounded-xl border border-[#E2E5E0] bg-white p-1">
             <button
               type="button"
@@ -253,67 +316,100 @@ export function GymTab({
         )}
       </div>
 
-      {/* Mode Switch */}
-      <div className="grid grid-cols-2 rounded-xl border border-[#E2E5E0] bg-white p-1">
+      {/* Weekly Mon–Sun Calendar Planner (always right at top on Workout & Fight views) */}
+      {view !== "progress" && (
+        <WeeklyCalendarCard
+          selectedDate={selectedDate}
+          onSelectDate={onChangeDate}
+          templates={templates}
+          schedule={weeklySchedule}
+          workouts={workouts}
+          fightSessions={fightSessions}
+          onAssignDay={onAssignDay}
+          onSwapDays={onSwapDays}
+          onStartTemplate={handleStartTemplate}
+          onOpenTemplates={() => setTemplatesOpen(true)}
+        />
+      )}
+
+      {/* 3-Way Mode Switch */}
+      <div className="grid grid-cols-3 rounded-xl border border-[#E2E5E0] bg-white p-1">
         <button
           type="button"
           onClick={() => setView("log")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+          className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
             view === "log" ? "bg-[#111414] text-white" : "text-[#5A6260]"
           }`}
         >
           <Dumbbell className="h-3.5 w-3.5" />
-          Workout Log
+          Workout
+        </button>
+        <button
+          type="button"
+          onClick={() => setView("fight")}
+          className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
+            view === "fight" ? "bg-[#111414] text-white" : "text-[#5A6260]"
+          }`}
+        >
+          <Flame className="h-3.5 w-3.5" />
+          Fight &amp; Cond.
         </button>
         <button
           type="button"
           onClick={() => setView("progress")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+          className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
             view === "progress" ? "bg-[#111414] text-white" : "text-[#5A6260]"
           }`}
         >
           <TrendingUp className="h-3.5 w-3.5" />
-          Progress &amp; PRs
+          PRs
         </button>
       </div>
 
       {view === "log" ? (
         <>
+          {/* Compact Built-In Rest Timer */}
+          <RestTimerBar />
+
           {/* Session Summary Strip */}
-          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#111414] p-3.5 text-white">
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9BA3A0]">
-                Exercises
+          {currentSession && currentSession.exercises.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#E2E5E0] bg-white p-3">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                  Exercises
+                </div>
+                <div className="font-display text-xl font-extrabold text-[#0E1111] tabular-nums">
+                  {currentSession.exercises.length}
+                </div>
               </div>
-              <div className="mt-0.5 font-display text-2xl font-extrabold tabular-nums">
-                {currentSession?.exercises.length ?? 0}
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                  Working Sets
+                </div>
+                <div className="font-display text-xl font-extrabold text-[#0E1111] tabular-nums">
+                  {totalSetsToday}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                  Volume
+                </div>
+                <div className="font-display text-xl font-extrabold text-[#0E1111] tabular-nums">
+                  {totalVolumeToday.toLocaleString()}
+                  <span className="ml-0.5 font-mono-num text-[11px] font-normal text-[#5A6260]">
+                    kg
+                  </span>
+                </div>
               </div>
             </div>
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9BA3A0]">
-                Working Sets
-              </div>
-              <div className="mt-0.5 font-display text-2xl font-extrabold tabular-nums">
-                {totalSetsToday}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9BA3A0]">
-                Volume
-              </div>
-              <div className="mt-0.5 font-display text-2xl font-extrabold tabular-nums">
-                {totalVolumeToday.toLocaleString()}
-                <span className="ml-0.5 font-mono-num text-xs font-normal text-[#9BA3A0]">kg</span>
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Exercise Cards */}
           {!currentSession || currentSession.exercises.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D4D9D3] bg-white/70 px-4 py-8 text-center">
+            <div className="rounded-2xl border border-dashed border-[#D4D9D3] bg-white/70 px-4 py-7 text-center">
               <div className="text-sm font-semibold text-[#0E1111]">No lifts logged for this day</div>
               <p className="mt-1 text-xs text-[#5A6260]">
-                Add an exercise below to start tracking sets, reps, and weight in kg.
+                Start your scheduled workout above or add an exercise below.
               </p>
             </div>
           ) : (
@@ -444,6 +540,13 @@ export function GymTab({
             Add Exercise
           </button>
         </>
+      ) : view === "fight" ? (
+        <FightLogView
+          selectedDate={selectedDate}
+          fightSessions={fightSessions}
+          onAddFightSession={onAddFightSession}
+          onDeleteFightSession={onDeleteFightSession}
+        />
       ) : (
         /* Progress & PRs View */
         <div className="space-y-4">
@@ -456,7 +559,6 @@ export function GymTab({
             </div>
           ) : (
             <>
-              {/* Exercise Selector Pills */}
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {loggedNames.map((name) => (
                   <button
@@ -474,7 +576,6 @@ export function GymTab({
                 ))}
               </div>
 
-              {/* PR Metric Tiles */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="rounded-2xl border border-[#E2E5E0] bg-white p-3">
                   <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
@@ -506,10 +607,8 @@ export function GymTab({
                 </div>
               </div>
 
-              {/* Clean SVG Progression Chart */}
               <ProgressionChart exerciseName={activeProgressExercise} points={progressHistory} />
 
-              {/* Session History List */}
               <div className="space-y-2">
                 <h2 className="font-display text-xs font-bold uppercase tracking-wider text-[#5A6260]">
                   Session History ({progressHistory.length})
@@ -597,6 +696,16 @@ export function GymTab({
           </div>
         </div>
       )}
+
+      {/* Saved Workouts / Templates Modal */}
+      {templatesOpen && (
+        <WorkoutTemplatesModal
+          templates={templates}
+          onClose={() => setTemplatesOpen(false)}
+          onSaveTemplate={onSaveTemplate}
+          onDeleteTemplate={onDeleteTemplate}
+        />
+      )}
     </div>
   );
 }
@@ -679,7 +788,10 @@ function ProgressionChart({ exerciseName, points }: ProgressionChartProps) {
         {points.map((p, i) => {
           const x = xAt(i);
           const showLabel =
-            points.length <= 5 || i === 0 || i === points.length - 1 || i === Math.floor(points.length / 2);
+            points.length <= 5 ||
+            i === 0 ||
+            i === points.length - 1 ||
+            i === Math.floor(points.length / 2);
           return (
             <g key={p.date}>
               <circle cx={x} cy={yAt(p.best1RM)} r="3.5" fill="#0E7C5B" />

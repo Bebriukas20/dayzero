@@ -25,3 +25,11 @@
 ## 2026-12-20 — v1.3 Time-aware coach
 - "What should I eat?" now sends local time + meal slot (Morning 06-11, Midday/Lunch 11-15, Afternoon/Dinner 15-19, Evening 19-21:30, Late night 21:30-06), today's logged food names (no repeats), the macro furthest behind, and a hard kcal cap. Strict per-slot rules; late night = light slow protein only, no heavy/sugary/caffeine.
 - Live test 22:15 Late night, 180 kcal / 25 P left: quark 150g (98 kcal, 18 P), cottage cheese 1% 120g (116 kcal, 15 P), boiled egg (78 kcal). 17 unit tests. SW cache v4.
+
+## 2026-12-20 — v2 Weekly Calendar, Fight Log, Saved Meals, Split Targets & Monthly Overview
+- **Gym Weekly Calendar Planner:** Added matte-black Mon–Sun weekly calendar at top of Gym tab with 2-tap day assignment (Saved Workout or Off Day), 2-tap Swap between days, Saved Workouts/Templates CRUD manager, 1-tap "Start [Workout]" pre-loading exercises + previous session numbers, and compact built-in Rest Timer (60s/90s/2m/custom, +15s, pause/reset, beep/vibrate).
+- **Fight Sport & Conditioning Log:** Added Sparring, Bag Work, Grappling/Drilling, Conditioning, Cardio logger (duration, rounds, RPE 1–10, notes) with calendar completion dots and history.
+- **Training Day vs. Off Day Targets:** Optional toggle in Settings auto-selecting target from weekly schedule / logged strength or fight sessions, with 1-tap override pill on Food tab and training load passed into the "What should I eat?" AI coach prompt.
+- **Saved Meals & Copy Yesterday:** Save multi-item meals from today's log, Meal Photo confirm sheet, or manual builder for 1-tap logging; Copy Yesterday checklist modal right on the Food tab.
+- **Monthly Overview (Month tab):** Full-month Mon–Sun calendar grid with Gym, Fight, Off Day, and Nutrition target indicators, tappable day summary card, monthly Training Totals (gym sessions/sets/volume, fight minutes & breakdown, new PRs set that month), and Nutrition Totals (days logged, avg kcal/P/C/F, on-target %).
+- Backward-compatible with v1 JSON backups. Service worker cache bumped to v5.

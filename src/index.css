@@ -7,11 +7,34 @@
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   }
 
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   html,
   body {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
+    touch-action: pan-y;
+  }
+
+  /* Enforce >=16px on all form controls so iOS Safari never auto-zooms on focus */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+    max-width: 100%;
   }
 }
 
@@ -36,7 +59,6 @@
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
-/* Remove number input spinners for clean mobile keypad UX */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;

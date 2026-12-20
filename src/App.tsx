@@ -363,6 +363,19 @@ export function App() {
     }));
   }
 
+  function handleTogglePlanExercise(exerciseName: string) {
+    setData((prev) => {
+      const map = { ...(prev.completedPlanExercises ?? {}) };
+      const cur = map[selectedDate] ?? [];
+      const lower = exerciseName.toLowerCase();
+      const exists = cur.some((x) => x.toLowerCase() === lower);
+      map[selectedDate] = exists
+        ? cur.filter((x) => x.toLowerCase() !== lower)
+        : [...cur, exerciseName];
+      return { ...prev, completedPlanExercises: map };
+    });
+  }
+
   function handleUpdateSettings(settings: AppSettings) {
     setData((prev) => ({ ...prev, settings }));
   }
@@ -419,6 +432,8 @@ export function App() {
             templates={data.workoutTemplates}
             weeklySchedule={data.weeklySchedule}
             fightSessions={data.fightSessions}
+            completedPlanExercises={data.completedPlanExercises?.[selectedDate] ?? []}
+            onTogglePlanExercise={handleTogglePlanExercise}
             onUpsertWorkout={handleUpsertWorkout}
             onSaveTemplate={handleSaveTemplate}
             onDeleteTemplate={handleDeleteTemplate}

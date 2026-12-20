@@ -20,7 +20,6 @@ import type {
 } from "../types";
 import { formatDayHeading, formatShortDate, makeId, shiftDateKey, toDateKey } from "../lib/date";
 import {
-  COMMON_EXERCISES,
   estimate1RM,
   getExerciseHistory,
   getExercisePRs,
@@ -33,6 +32,9 @@ import { WeeklyCalendarCard } from "./WeeklyCalendarCard";
 import { WorkoutTemplatesModal } from "./WorkoutTemplatesModal";
 import { RestTimerBar } from "./RestTimerBar";
 import { FightLogView } from "./FightLogView";
+import { ExercisePickerPanel } from "./ExercisePickerPanel";
+import { MuscleIcon } from "./MuscleIcon";
+import { getMuscleGroupForExercise } from "../lib/exercises";
 
 interface GymTabProps {
   selectedDate: string;
@@ -41,6 +43,8 @@ interface GymTabProps {
   templates: WorkoutTemplate[];
   weeklySchedule: WeeklySchedule;
   fightSessions: FightSession[];
+  completedPlanExercises: string[];
+  onTogglePlanExercise: (exerciseName: string) => void;
   onUpsertWorkout: (session: WorkoutSession) => void;
   onSaveTemplate: (template: WorkoutTemplate) => void;
   onDeleteTemplate: (templateId: string) => void;
@@ -57,6 +61,8 @@ export function GymTab({
   templates,
   weeklySchedule,
   fightSessions,
+  completedPlanExercises,
+  onTogglePlanExercise,
   onUpsertWorkout,
   onSaveTemplate,
   onDeleteTemplate,
@@ -68,7 +74,6 @@ export function GymTab({
   const [view, setView] = useState<"log" | "fight" | "progress">("log");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [customExercise, setCustomExercise] = useState("");
   const [selectedProgressExercise, setSelectedProgressExercise] = useState<string>("");
 
   const todayKey = toDateKey();
@@ -78,21 +83,6 @@ export function GymTab({
   );
 
   const loggedNames = useMemo(() => getLoggedExerciseNames(workouts), [workouts]);
-
-  const pickerSuggestions = useMemo(() => {
-    const q = customExercise.trim().toLowerCase();
-    const seen = new Set<string>();
-    const combined: string[] = [];
-    for (const name of [...loggedNames, ...COMMON_EXERCISES]) {
-      const k = normalizeExerciseName(name);
-      if (!seen.has(k)) {
-        seen.add(k);
-        combined.push(name);
-      }
-    }
-    if (!q) return combined;
-    return combined.filter((n) => n.toLowerCase().includes(q));
-  }, [loggedNames, customExercise]);
 
   const activeProgressExercise =
     selectedProgressExercise && loggedNames.includes(selectedProgressExercise)
@@ -171,7 +161,6 @@ export function GymTab({
       updatedAt: new Date().toISOString(),
     };
     onUpsertWorkout(updated);
-    setCustomExercise("");
     setPickerOpen(false);
   }
 
@@ -325,9 +314,15 @@ export function GymTab({
           schedule={weeklySchedule}
           workouts={workouts}
           fightSessions={fightSessions}
+          completedPlanExercises={completedPlanExercises}
+          onTogglePlanExercise={onTogglePlanExercise}
           onAssignDay={onAssignDay}
           onSwapDays={onSwapDays}
           onStartTemplate={handleStartTemplate}
+          onQuickLogExercise={(exName) => {
+            addExercise(exName);
+            setView("log");
+          }}
           onOpenTemplates={() => setTemplatesOpen(true)}
         />
       )}
@@ -430,7 +425,10 @@ export function GymTab({
                         }}
                         className="flex items-center gap-2 text-left"
                       >
-                        <span className="font-display text-base font-bold tracking-tight text-[#0E1111]">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F5F6F4] text-[#2F3A45]">
+                          <MuscleIcon group={getMuscleGroupForExercise(ex.name)} className="h-4 w-4" />
+                        </span>
+                        <span className="truncate font-display text-base font-bold tracking-tight text-[#0E1111]">
                           {ex.name}
                         </span>
                         <TrendingUp className="h-3.5 w-3.5 text-[#E64815]" />
@@ -464,7 +462,7 @@ export function GymTab({
 
                     {/* Sets Table */}
                     <div className="p-3">
-                      <div className="mb-1.5 grid grid-cols-[28px_1fr_1fr_54px_32px] items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                      <div className="mb-1.5 grid grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_48px_28px] items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
                         <span>Set</span>
                         <span>Weight (kg)</span>
                         <span>Reps</span>
@@ -478,7 +476,7 @@ export function GymTab({
                           return (
                             <div
                               key={s.id}
-                              className="grid grid-cols-[28px_1fr_1fr_54px_32px] items-center gap-2"
+                              className="grid grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_48px_28px] items-center gap-2"
                             >
                               <span className="text-center font-mono-num text-xs font-semibold text-[#5A6260]">
                                 {idx + 1}
@@ -639,60 +637,25 @@ export function GymTab({
       {/* Add Exercise Bottom Sheet */}
       {pickerOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
-          <div className="max-h-[88dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
-            <div className="flex items-center justify-between border-b border-[#E2E5E0] pb-3">
-              <h3 className="font-display text-lg font-bold text-[#0E1111]">Add Exercise</h3>
+          <div className="max-h-[90dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#E2E5E0] pb-3">
+              <h3 className="min-w-0 truncate font-display text-lg font-bold text-[#0E1111]">
+                Add Exercise
+              </h3>
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
                 aria-label="Close"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E5E0] text-[#5A6260]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E5E0] text-[#5A6260]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                addExercise(customExercise);
-              }}
-              className="mt-3 flex gap-2"
-            >
-              <input
-                type="text"
-                value={customExercise}
-                onChange={(e) => setCustomExercise(e.target.value)}
-                placeholder="Type any lift (e.g. Bench Press)"
-                autoFocus
-                className="flex-1 rounded-xl border border-[#D4D9D3] bg-white px-3.5 py-2.5 text-sm text-[#0E1111] focus:border-[#E64815] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!customExercise.trim()}
-                className="rounded-xl bg-[#E64815] px-4 text-sm font-semibold text-white disabled:opacity-40"
-              >
-                Add
-              </button>
-            </form>
-
-            <div className="mt-4">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                Quick Pick
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {pickerSuggestions.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => addExercise(name)}
-                    className="rounded-xl border border-[#E2E5E0] bg-[#F5F6F4] px-3 py-2 text-xs font-semibold text-[#0E1111] active:bg-[#111414] active:text-white"
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <ExercisePickerPanel
+              recentNames={loggedNames}
+              onPick={(name) => addExercise(name)}
+              autoFocus
+            />
           </div>
         </div>
       )}

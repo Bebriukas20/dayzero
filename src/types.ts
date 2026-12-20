@@ -132,6 +132,7 @@ export interface AppData {
   weeklySchedule: WeeklySchedule;
   fightSessions: FightSession[];
   savedMeals: SavedMeal[];
+  completedPlanExercises?: Record<string, string[]>;
 }
 
 export interface LabelScanResult {

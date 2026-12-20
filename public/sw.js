@@ -1,4 +1,4 @@
-const CACHE_NAME = "kcal-lift-v5";
+const CACHE_NAME = "kcal-lift-v6";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

@@ -82,7 +82,7 @@ export function FoodAddModal({ savedFoods, onClose, onLogFood }: FoodAddModalPro
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
-      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
+      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
         {selectedFood ? (
           <ConfirmFoodSheet
             title="Log Saved Food"

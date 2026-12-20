@@ -1,3 +1,4 @@
+import { EXERCISE_LIBRARY, getMuscleGroupForExercise, MUSCLE_GROUPS } from "../exercises";
 import { describe, expect, it } from "vitest";
 import {
   createEmptyWeeklySchedule,
@@ -245,5 +246,29 @@ describe("monthly overview aggregation", () => {
     expect(m.nutrition.onTargetDays).toBe(1);
     expect(m.nutrition.overDays).toBe(1);
     expect(m.nutrition.onTargetPct).toBe(50);
+  });
+});
+
+describe("exercise library & muscle group lookup", () => {
+  it("contains 70+ exercises across all 9 muscle groups and infers custom exercises", () => {
+    expect(MUSCLE_GROUPS).toHaveLength(9);
+    expect(EXERCISE_LIBRARY.length).toBeGreaterThanOrEqual(70);
+    expect(getMuscleGroupForExercise("Back Squat")).toBe("legs");
+    expect(getMuscleGroupForExercise("Barbell Hip Thrust")).toBe("glutes");
+    expect(getMuscleGroupForExercise("Hammer Curl")).toBe("biceps");
+    expect(getMuscleGroupForExercise("Hanging Leg Raises")).toBe("abs");
+    expect(getMuscleGroupForExercise("Kettlebell Swings")).toBe("fight");
+    // Keyword fallback for custom exercise names
+    expect(getMuscleGroupForExercise("Cable Bicep Curl")).toBe("biceps");
+    expect(getMuscleGroupForExercise("Weighted Plank Hold")).toBe("abs");
+  });
+
+  it("persists completedPlanExercises per date in JSON backup round-trip", () => {
+    const data = createEmptyAppData();
+    data.completedPlanExercises = { "2026-12-20": ["Back Squat", "Romanian Deadlift"] };
+    const rt = parseBackupJson(exportBackupJson(data));
+    expect(rt.completedPlanExercises).toEqual({
+      "2026-12-20": ["Back Squat", "Romanian Deadlift"],
+    });
   });
 });

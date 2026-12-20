@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { WorkoutTemplate, WorkoutTemplateExercise } from "../types";
 import { makeId } from "../lib/date";
-import { COMMON_EXERCISES } from "../lib/gym";
+import { getMuscleGroupForExercise } from "../lib/exercises";
 import { parseNum } from "../lib/macros";
+import { ExercisePickerPanel } from "./ExercisePickerPanel";
+import { MuscleIcon } from "./MuscleIcon";
 
 interface WorkoutTemplatesModalProps {
   templates: WorkoutTemplate[];
@@ -28,13 +30,11 @@ export function WorkoutTemplatesModal({
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
   const [name, setName] = useState("");
   const [exercises, setExercises] = useState<DraftExercise[]>([]);
-  const [newExName, setNewExName] = useState("");
 
   function startNew() {
     setEditingId("new");
     setName("");
     setExercises([]);
-    setNewExName("");
   }
 
   function startEdit(tpl: WorkoutTemplate) {
@@ -48,7 +48,6 @@ export function WorkoutTemplatesModal({
         repsText: e.targetReps ?? "8-10",
       }))
     );
-    setNewExName("");
   }
 
   function addDraftExercise(exName: string) {
@@ -58,7 +57,6 @@ export function WorkoutTemplatesModal({
       ...prev,
       { id: makeId("tex"), name: clean, setsText: "3", repsText: "8-10" },
     ]);
-    setNewExName("");
   }
 
   function handleSave(e: React.FormEvent) {
@@ -89,16 +87,16 @@ export function WorkoutTemplatesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
-      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-[#E2E5E0] pb-3">
-          <h3 className="font-display text-lg font-bold tracking-tight text-[#0E1111]">
+      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E2E5E0] pb-3">
+          <h3 className="min-w-0 truncate font-display text-lg font-bold tracking-tight text-[#0E1111]">
             {editingId ? (editingId === "new" ? "New Saved Workout" : "Edit Workout") : "Saved Workouts"}
           </h3>
           <button
             type="button"
             onClick={editingId ? () => setEditingId(null) : onClose}
             aria-label="Close"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E5E0] bg-white text-[#5A6260]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E5E0] bg-white text-[#5A6260]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -117,7 +115,7 @@ export function WorkoutTemplatesModal({
               <div className="divide-y divide-[#E2E5E0] overflow-hidden rounded-xl border border-[#E2E5E0]">
                 {templates.map((tpl) => (
                   <div key={tpl.id} className="flex items-center justify-between gap-2 px-3.5 py-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold text-[#0E1111]">{tpl.name}</div>
                       <div className="mt-0.5 truncate text-xs text-[#5A6260]">
                         {tpl.exercises
@@ -172,98 +170,72 @@ export function WorkoutTemplatesModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Legs / Abs / Cardio"
-                className="w-full rounded-xl border border-[#D4D9D3] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0E1111] focus:border-[#E64815] focus:outline-none"
+                className="w-full rounded-xl border border-[#D4D9D3] bg-white px-3.5 py-2.5 text-[16px] font-semibold text-[#0E1111] focus:border-[#E64815] focus:outline-none"
               />
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#5A6260]">
-                Exercises ({exercises.length})
-              </label>
-              {exercises.length > 0 && (
-                <div className="space-y-1.5">
-                  {exercises.map((ex, idx) => (
-                    <div
-                      key={ex.id}
-                      className="grid grid-cols-[1fr_54px_68px_32px] items-center gap-1.5 rounded-xl border border-[#E2E5E0] bg-[#F9FAF8] p-2"
-                    >
-                      <span className="truncate px-1 text-xs font-semibold text-[#0E1111]">
+            {exercises.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#5A6260]">
+                  Selected Exercises ({exercises.length})
+                </div>
+                {exercises.map((ex, idx) => (
+                  <div
+                    key={ex.id}
+                    className="grid grid-cols-[minmax(0,1fr)_52px_66px_30px] items-center gap-1.5 rounded-xl border border-[#E2E5E0] bg-[#F9FAF8] p-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <MuscleIcon
+                        group={getMuscleGroupForExercise(ex.name)}
+                        className="h-3.5 w-3.5 shrink-0 text-[#5A6260]"
+                      />
+                      <span className="truncate text-xs font-semibold text-[#0E1111]">
                         {ex.name}
                       </span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={ex.setsText}
-                        onChange={(e) =>
-                          setExercises((prev) =>
-                            prev.map((p, i) => (i === idx ? { ...p, setsText: e.target.value } : p))
-                          )
-                        }
-                        aria-label="Target sets"
-                        placeholder="Sets"
-                        className="rounded-lg border border-[#D4D9D3] bg-white px-2 py-1 text-center font-mono-num text-xs font-semibold text-[#0E1111]"
-                      />
-                      <input
-                        type="text"
-                        value={ex.repsText}
-                        onChange={(e) =>
-                          setExercises((prev) =>
-                            prev.map((p, i) => (i === idx ? { ...p, repsText: e.target.value } : p))
-                          )
-                        }
-                        aria-label="Target reps"
-                        placeholder="Reps"
-                        className="rounded-lg border border-[#D4D9D3] bg-white px-2 py-1 text-center font-mono-num text-xs font-semibold text-[#0E1111]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setExercises((prev) => prev.filter((_, i) => i !== idx))}
-                        aria-label={`Remove ${ex.name}`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#7D8582]"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
                     </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newExName}
-                  onChange={(e) => setNewExName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addDraftExercise(newExName);
-                    }
-                  }}
-                  placeholder="Add exercise (e.g. Back Squat)"
-                  className="flex-1 rounded-xl border border-[#D4D9D3] bg-white px-3 py-2 text-sm text-[#0E1111] focus:border-[#E64815] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => addDraftExercise(newExName)}
-                  disabled={!newExName.trim()}
-                  className="rounded-xl bg-[#111414] px-3.5 text-xs font-semibold text-white disabled:opacity-40"
-                >
-                  Add
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {COMMON_EXERCISES.slice(0, 8).map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => addDraftExercise(preset)}
-                    className="rounded-lg border border-[#E2E5E0] bg-[#F5F6F4] px-2.5 py-1 text-[11px] font-medium text-[#0E1111] active:bg-[#111414] active:text-white"
-                  >
-                    + {preset}
-                  </button>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={ex.setsText}
+                      onChange={(e) =>
+                        setExercises((prev) =>
+                          prev.map((p, i) => (i === idx ? { ...p, setsText: e.target.value } : p))
+                        )
+                      }
+                      aria-label="Target sets"
+                      placeholder="Sets"
+                      className="min-w-0 rounded-lg border border-[#D4D9D3] bg-white px-1.5 py-1 text-center font-mono-num text-[16px] font-semibold text-[#0E1111]"
+                    />
+                    <input
+                      type="text"
+                      value={ex.repsText}
+                      onChange={(e) =>
+                        setExercises((prev) =>
+                          prev.map((p, i) => (i === idx ? { ...p, repsText: e.target.value } : p))
+                        )
+                      }
+                      aria-label="Target reps"
+                      placeholder="Reps"
+                      className="min-w-0 rounded-lg border border-[#D4D9D3] bg-white px-1.5 py-1 text-center font-mono-num text-[16px] font-semibold text-[#0E1111]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setExercises((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label={`Remove ${ex.name}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#7D8582]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ))}
               </div>
+            )}
+
+            <div>
+              <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[#5A6260]">
+                Add Exercises
+              </div>
+              <ExercisePickerPanel onPick={addDraftExercise} />
             </div>
 
             <div className="sticky bottom-0 -mx-4 bg-white px-4 pt-2 pb-1">

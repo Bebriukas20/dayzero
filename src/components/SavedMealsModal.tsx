@@ -130,7 +130,7 @@ export function SavedMealsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
-      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
+      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-[#E2E5E0] pb-3">
           <h3 className="font-display text-lg font-bold tracking-tight text-[#0E1111]">
             {creating ? "Create Saved Meal" : "Saved Meals"}

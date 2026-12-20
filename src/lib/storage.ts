@@ -39,6 +39,7 @@ export function createEmptyAppData(): AppData {
     weeklySchedule: createEmptyWeeklySchedule(),
     fightSessions: [],
     savedMeals: [],
+    completedPlanExercises: {},
   };
 }
 
@@ -289,6 +290,18 @@ export function validateAppData(raw: unknown): AppData {
     }
   }
 
+  const completedPlanExercises: Record<string, string[]> = {};
+  if (obj.completedPlanExercises && typeof obj.completedPlanExercises === "object") {
+    for (const [dateKey, list] of Object.entries(obj.completedPlanExercises as Record<string, unknown>)) {
+      if (DATE_RE.test(dateKey) && Array.isArray(list)) {
+        const clean = list
+          .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+          .map((x) => x.trim());
+        if (clean.length > 0) completedPlanExercises[dateKey] = Array.from(new Set(clean));
+      }
+    }
+  }
+
   return {
     version: 1,
     settings,
@@ -299,6 +312,7 @@ export function validateAppData(raw: unknown): AppData {
     weeklySchedule,
     fightSessions,
     savedMeals,
+    completedPlanExercises,
   };
 }
 

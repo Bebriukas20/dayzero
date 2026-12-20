@@ -33,3 +33,10 @@
 - **Saved Meals & Copy Yesterday:** Save multi-item meals from today's log, Meal Photo confirm sheet, or manual builder for 1-tap logging; Copy Yesterday checklist modal right on the Food tab.
 - **Monthly Overview (Month tab):** Full-month Mon–Sun calendar grid with Gym, Fight, Off Day, and Nutrition target indicators, tappable day summary card, monthly Training Totals (gym sessions/sets/volume, fight minutes & breakdown, new PRs set that month), and Nutrition Totals (days logged, avg kcal/P/C/F, on-target %).
 - Backward-compatible with v1 JSON backups. Service worker cache bumped to v5.
+
+## 2026-12-20 — v2.1 iPhone Zero-Overflow Fix, Sogningar-Style Calendars, Accordion Day Plan & 71-Exercise Library
+- **Zero Side-Scroll & No iOS Auto-Zoom:** Enforced `font-size: 16px !important` on all inputs/textareas/selects, locked viewport `maximum-scale=1`, clamped `html, body, #root` with `overflow-x: clip`, and added `min-w-0` / `overflow-x-hidden` across all modals and flex rows. Verified at 375×667 and 390×844 across every tab and open modal (including focused Add Exercise).
+- **Sogningar.no-Style Calendars:** Restyled both the Gym Weekly Calendar and Monthly Overview Calendar with white rounded cards, Mo–Su square tiles, top-left day numbers, Today ring + horizontal dash, sage-green / terracotta / steel-blue fills with 45° diagonal split when Gym + Fight occur on the same day, bottom-right dots, dashed empty cells, and 2-column swatch legends.
+- **Accordion Day Plan + Check-off:** Assigned day workout collapses cleanly by default showing `X/N done` progress; tapping expands a checklist with 1-tap exercise checkmarks persisted per date in `StorageAdapter`, muscle icons, and quick Log buttons.
+- **71-Exercise Library + Muscle Icons:** Added `src/lib/exercises.ts` (71 exercises across 9 muscle groups) and `src/components/MuscleIcon.tsx` (9 minimal SVG icons) in Add Exercise, Saved Workouts builder, Accordion Day Plan, and active Workout Log.
+- Service worker cache bumped to `kcal-lift-v6`.

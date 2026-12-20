@@ -242,7 +242,7 @@ export function SettingsTab({
             placeholder="AIza..."
             autoComplete="off"
             spellCheck={false}
-            className="flex-1 rounded-xl border border-[#D4D9D3] bg-[#F9FAF8] px-3 py-2.5 font-mono-num text-xs text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-[#D4D9D3] bg-[#F9FAF8] px-3 py-2.5 font-mono-num text-xs text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"
           />
           <button
             type="button"

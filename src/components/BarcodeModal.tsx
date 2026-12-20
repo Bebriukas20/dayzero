@@ -175,7 +175,7 @@ export function BarcodeModal({ savedFoods, onClose, onLogFood }: BarcodeModalPro
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
-      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
+      <div className="max-h-[92dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
         {draft ? (
           <ConfirmFoodSheet
             title="Confirm Scanned Food"
@@ -247,7 +247,7 @@ export function BarcodeModal({ savedFoods, onClose, onLogFood }: BarcodeModalPro
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="EAN code or e.g. Tine Skyr"
-                  className="flex-1 rounded-xl border border-[#D4D9D3] bg-white px-3.5 py-2.5 text-sm text-[#0E1111] focus:border-[#E64815] focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-[#D4D9D3] bg-white px-3.5 py-2.5 text-sm text-[#0E1111] focus:border-[#E64815] focus:outline-none"
                 />
                 <button
                   type="submit"

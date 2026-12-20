@@ -9,6 +9,7 @@ import type {
   FoodLogEntry,
   FoodSource,
   MacroTargets,
+  MuscleGroup,
   SavedMeal,
   SavedMealItem,
   WeeklySchedule,
@@ -71,6 +72,37 @@ function parseMacroTargets(raw: unknown, fallback: MacroTargets): MacroTargets {
     carbs: asNonNegNumber(t.carbs, fallback.carbs),
     fat: asNonNegNumber(t.fat, fallback.fat),
   };
+}
+
+const VALID_MUSCLE_GROUPS = new Set<MuscleGroup>([
+  "legs",
+  "glutes",
+  "chest",
+  "back",
+  "shoulders",
+  "biceps",
+  "triceps",
+  "abs",
+  "fight",
+  "cardio",
+]);
+
+function asOptionalCategory(val: unknown): MuscleGroup | undefined {
+  return typeof val === "string" && VALID_MUSCLE_GROUPS.has(val as MuscleGroup)
+    ? (val as MuscleGroup)
+    : undefined;
+}
+
+function asOptionalPosNumber(val: unknown): number | undefined {
+  if (val === undefined || val === null || val === "") return undefined;
+  const n = typeof val === "number" ? val : Number(val);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+function asOptionalRpe(val: unknown): number | undefined {
+  const n = asOptionalPosNumber(val);
+  if (n === undefined) return undefined;
+  return Math.min(10, Math.max(1, Math.round(n)));
 }
 
 const VALID_FIGHT_ACTIVITIES = new Set<FightActivityType>([
@@ -148,21 +180,35 @@ export function validateAppData(raw: unknown): AppData {
       const exercises = Array.isArray(w.exercises)
         ? w.exercises
             .filter((ex): ex is Record<string, unknown> => Boolean(ex && typeof ex === "object"))
-            .map((ex) => ({
-              id: asString(ex.id),
-              name: asString(ex.name).trim(),
-              sets: Array.isArray(ex.sets)
-                ? ex.sets
-                    .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
-                    .map((s) => ({
-                      id: asString(s.id),
-                      weightKg: asNonNegNumber(s.weightKg),
-                      reps: Math.round(asNonNegNumber(s.reps)),
-                      ...(s.completed === true ? { completed: true } : {}),
-                    }))
-                    .filter((s) => s.id.length > 0)
-                : [],
-            }))
+            .map((ex) => {
+              const category = asOptionalCategory(ex.category);
+              return {
+                id: asString(ex.id),
+                name: asString(ex.name).trim(),
+                ...(category ? { category } : {}),
+                sets: Array.isArray(ex.sets)
+                  ? ex.sets
+                      .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
+                      .map((s) => {
+                        const durationMin = asOptionalPosNumber(s.durationMin);
+                        const speedKmh = asOptionalPosNumber(s.speedKmh);
+                        const incline = asOptionalPosNumber(s.incline);
+                        const intensity = asOptionalRpe(s.intensity);
+                        return {
+                          id: asString(s.id),
+                          weightKg: asNonNegNumber(s.weightKg),
+                          reps: Math.round(asNonNegNumber(s.reps)),
+                          ...(s.completed === true ? { completed: true } : {}),
+                          ...(durationMin !== undefined ? { durationMin } : {}),
+                          ...(speedKmh !== undefined ? { speedKmh } : {}),
+                          ...(incline !== undefined ? { incline } : {}),
+                          ...(intensity !== undefined ? { intensity } : {}),
+                        };
+                      })
+                      .filter((s) => s.id.length > 0)
+                  : [],
+              };
+            })
             .filter((ex) => ex.id.length > 0 && ex.name.length > 0)
         : [];
       return {
@@ -183,18 +229,30 @@ export function validateAppData(raw: unknown): AppData {
           const exercises: WorkoutTemplateExercise[] = Array.isArray(t.exercises)
             ? t.exercises
                 .filter((ex): ex is Record<string, unknown> => Boolean(ex && typeof ex === "object"))
-                .map((ex) => ({
-                  id: asString(ex.id),
-                  name: asString(ex.name).trim(),
-                  targetSets:
-                    ex.targetSets !== undefined && asNonNegNumber(ex.targetSets) > 0
-                      ? Math.round(asNonNegNumber(ex.targetSets))
-                      : undefined,
-                  targetReps:
-                    typeof ex.targetReps === "string" && ex.targetReps.trim()
-                      ? ex.targetReps.trim()
-                      : undefined,
-                }))
+                .map((ex) => {
+                  const category = asOptionalCategory(ex.category);
+                  const targetMinutes = asOptionalPosNumber(ex.targetMinutes);
+                  const targetSpeedKmh = asOptionalPosNumber(ex.targetSpeedKmh);
+                  const targetIncline = asOptionalPosNumber(ex.targetIncline);
+                  const targetIntensity = asOptionalRpe(ex.targetIntensity);
+                  return {
+                    id: asString(ex.id),
+                    name: asString(ex.name).trim(),
+                    ...(category ? { category } : {}),
+                    targetSets:
+                      ex.targetSets !== undefined && asNonNegNumber(ex.targetSets) > 0
+                        ? Math.round(asNonNegNumber(ex.targetSets))
+                        : undefined,
+                    targetReps:
+                      typeof ex.targetReps === "string" && ex.targetReps.trim()
+                        ? ex.targetReps.trim()
+                        : undefined,
+                    ...(targetMinutes !== undefined ? { targetMinutes } : {}),
+                    ...(targetSpeedKmh !== undefined ? { targetSpeedKmh } : {}),
+                    ...(targetIncline !== undefined ? { targetIncline } : {}),
+                    ...(targetIntensity !== undefined ? { targetIntensity } : {}),
+                  };
+                })
                 .filter((ex) => ex.id.length > 0 && ex.name.length > 0)
             : [];
           return {

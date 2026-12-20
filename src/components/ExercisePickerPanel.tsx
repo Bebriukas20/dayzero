@@ -12,7 +12,7 @@ import { MuscleIcon } from "./MuscleIcon";
 
 interface ExercisePickerPanelProps {
   recentNames?: string[];
-  onPick: (exerciseName: string) => void;
+  onPick: (exerciseName: string, category?: MuscleGroup) => void;
   autoFocus?: boolean;
   submitLabel?: string;
 }
@@ -60,7 +60,7 @@ export function ExercisePickerPanel({
     if (e) e.preventDefault();
     const clean = query.trim();
     if (!clean) return;
-    onPick(clean);
+    onPick(clean, activeGroup === "cardio" ? "cardio" : undefined);
     setQuery("");
   }
 
@@ -78,7 +78,7 @@ export function ExercisePickerPanel({
               handleCustomAdd();
             }
           }}
-          placeholder="Search or type any lift..."
+          placeholder="Search or type any exercise..."
           autoFocus={autoFocus}
           className="min-w-0 flex-1 rounded-xl border border-[#D4D9D3] bg-white px-3 py-2.5 text-[16px] text-[#0E1111] focus:border-[#E64815] focus:outline-none"
         />
@@ -137,7 +137,7 @@ export function ExercisePickerPanel({
               key={item.name}
               type="button"
               onClick={() => {
-                onPick(item.name);
+                onPick(item.name, item.group === "cardio" ? "cardio" : undefined);
                 setQuery("");
               }}
               className="flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2.5 text-left active:bg-[#F5F6F4]"

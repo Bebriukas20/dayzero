@@ -444,7 +444,13 @@ export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: Mo
               {summary.training.gymSessions}
             </div>
             <div className="mt-0.5 font-mono-num text-[11px] text-[#8A8F8D]">
-              {summary.training.totalSets} sets · {summary.training.totalVolumeKg.toLocaleString()} kg
+              {summary.training.totalSets > 0 || summary.training.gymCardioMinutes === 0
+                ? `${summary.training.totalSets} sets · ${summary.training.totalVolumeKg.toLocaleString()} kg${
+                    summary.training.gymCardioMinutes > 0
+                      ? ` · ${formatDurationHm(summary.training.gymCardioMinutes)} cardio`
+                      : ""
+                  }`
+                : `${formatDurationHm(summary.training.gymCardioMinutes)} cardio`}
             </div>
           </div>
 

@@ -11,14 +11,18 @@ import {
 } from "lucide-react";
 import type {
   FightSession,
+  MuscleGroup,
   WeekdayKey,
   WeeklySchedule,
   WorkoutSession,
+  WorkoutSet,
   WorkoutTemplate,
 } from "../types";
+import { getCardioInclineMeta, isCardioExercise } from "../lib/exercises";
 import { formatDayHeading, formatShortDate, makeId, shiftDateKey, toDateKey } from "../lib/date";
 import {
   estimate1RM,
+  formatCardioSetSummary,
   getExerciseHistory,
   getExercisePRs,
   getLoggedExerciseNames,
@@ -109,7 +113,26 @@ export function GymTab({
     const added = template.exercises
       .filter((te) => !existingKeys.has(normalizeExerciseName(te.name)))
       .map((te) => {
-        const prev = getPreviousExerciseSession(workouts, te.name, selectedDate);
+        const cardio = isCardioExercise(te.name, te.category);
+        const prev = getPreviousExerciseSession(workouts, te.name, selectedDate, te.category);
+        if (cardio) {
+          const ref = prev?.sets[0];
+          const firstInterval: WorkoutSet = {
+            id: makeId("set"),
+            weightKg: 0,
+            reps: 0,
+            durationMin: te.targetMinutes ?? ref?.durationMin,
+            speedKmh: te.targetSpeedKmh ?? ref?.speedKmh,
+            incline: te.targetIncline ?? ref?.incline,
+            intensity: te.targetIntensity ?? ref?.intensity,
+          };
+          return {
+            id: makeId("ex"),
+            name: te.name,
+            ...(te.category ? { category: te.category } : {}),
+            sets: [firstInterval],
+          };
+        }
         const setCount = Math.max(1, Math.min(8, te.targetSets ?? (prev?.sets.length || 3)));
         const sets = Array.from({ length: setCount }).map((_, idx) => {
           const ref = prev?.sets[idx] ?? prev?.sets[prev.sets.length - 1];
@@ -136,14 +159,25 @@ export function GymTab({
     setView("log");
   }
 
-  function addExercise(name: string) {
+  function addExercise(name: string, category?: MuscleGroup) {
     const trimmed = name.trim();
     if (!trimmed) return;
     const session = ensureSession();
-    const prev = getPreviousExerciseSession(workouts, trimmed, selectedDate);
-    const firstSet = prev?.sets[0]
-      ? { id: makeId("set"), weightKg: prev.sets[0].weightKg, reps: prev.sets[0].reps }
-      : { id: makeId("set"), weightKg: 0, reps: 0 };
+    const cardio = isCardioExercise(trimmed, category);
+    const prev = getPreviousExerciseSession(workouts, trimmed, selectedDate, category);
+    const firstSet: WorkoutSet = cardio
+      ? {
+          id: makeId("set"),
+          weightKg: 0,
+          reps: 0,
+          ...(prev?.sets[0]?.durationMin ? { durationMin: prev.sets[0].durationMin } : {}),
+          ...(prev?.sets[0]?.speedKmh ? { speedKmh: prev.sets[0].speedKmh } : {}),
+          ...(prev?.sets[0]?.incline ? { incline: prev.sets[0].incline } : {}),
+          ...(prev?.sets[0]?.intensity ? { intensity: prev.sets[0].intensity } : {}),
+        }
+      : prev?.sets[0]
+        ? { id: makeId("set"), weightKg: prev.sets[0].weightKg, reps: prev.sets[0].reps }
+        : { id: makeId("set"), weightKg: 0, reps: 0 };
 
     const updated: WorkoutSession = {
       ...session,
@@ -152,6 +186,7 @@ export function GymTab({
         {
           id: makeId("ex"),
           name: trimmed,
+          ...(category ? { category } : {}),
           sets: [firstSet],
         },
       ],
@@ -167,10 +202,29 @@ export function GymTab({
       ...currentSession,
       exercises: currentSession.exercises.map((ex) => {
         if (ex.id !== exerciseId) return ex;
+        const cardio = isCardioExercise(ex.name, ex.category);
         const lastSet = ex.sets[ex.sets.length - 1];
-        const prev = getPreviousExerciseSession(workouts, ex.name, selectedDate);
+        const prev = getPreviousExerciseSession(workouts, ex.name, selectedDate, ex.category);
         const nextIdx = ex.sets.length;
         const prevRef = prev?.sets[nextIdx] ?? prev?.sets[prev.sets.length - 1];
+        if (cardio) {
+          const src = lastSet ?? prevRef;
+          return {
+            ...ex,
+            sets: [
+              ...ex.sets,
+              {
+                id: makeId("set"),
+                weightKg: 0,
+                reps: 0,
+                ...(src?.durationMin ? { durationMin: src.durationMin } : {}),
+                ...(src?.speedKmh ? { speedKmh: src.speedKmh } : {}),
+                ...(src?.incline ? { incline: src.incline } : {}),
+                ...(src?.intensity ? { intensity: src.intensity } : {}),
+              },
+            ],
+          };
+        }
         return {
           ...ex,
           sets: [
@@ -181,6 +235,34 @@ export function GymTab({
               reps: lastSet ? lastSet.reps : prevRef?.reps ?? 0,
             },
           ],
+        };
+      }),
+      updatedAt: new Date().toISOString(),
+    };
+    onUpsertWorkout(updated);
+  }
+
+  function updateCardioSet(
+    exerciseId: string,
+    setId: string,
+    field: "durationMin" | "speedKmh" | "incline" | "intensity",
+    raw: string
+  ) {
+    if (!currentSession) return;
+    const parsed = parseNum(raw);
+    const val =
+      Number.isFinite(parsed) && parsed > 0
+        ? field === "intensity"
+          ? Math.min(10, Math.max(1, Math.round(parsed)))
+          : parsed
+        : undefined;
+    const updated: WorkoutSession = {
+      ...currentSession,
+      exercises: currentSession.exercises.map((ex) => {
+        if (ex.id !== exerciseId) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s) => (s.id === setId ? { ...s, [field]: val } : s)),
         };
       }),
       updatedAt: new Date().toISOString(),
@@ -311,8 +393,8 @@ export function GymTab({
           onAssignDay={onAssignDay}
           onSwapDays={onSwapDays}
           onStartTemplate={handleStartTemplate}
-          onQuickLogExercise={(exName) => {
-            addExercise(exName);
+          onQuickLogExercise={(exName, category) => {
+            addExercise(exName, category);
             setView("log");
           }}
           onOpenTemplates={() => setTemplatesOpen(true)}
@@ -360,12 +442,185 @@ export function GymTab({
           ) : (
             <div className="space-y-[11px]">
               {currentSession.exercises.map((ex) => {
-                const prev = getPreviousExerciseSession(workouts, ex.name, selectedDate);
+                const cardio = isCardioExercise(ex.name, ex.category);
+                const prev = getPreviousExerciseSession(workouts, ex.name, selectedDate, ex.category);
+                const firstIncompleteIdx = ex.sets.findIndex((s) => !s.completed);
+
+                if (cardio) {
+                  const inclMeta = getCardioInclineMeta(ex.name);
+                  const prevSummary = prev
+                    ? prev.sets
+                        .map((s) => formatCardioSetSummary(s, ex.name))
+                        .filter(Boolean)
+                        .join(" · ")
+                    : "";
+
+                  return (
+                    <section key={ex.id} data-testid="cardio-card" className="dz-card p-[14px]">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h2 className="truncate font-display text-[17px] leading-snug font-bold tracking-tight text-[#111414]">
+                            {ex.name}
+                          </h2>
+                          <div className="mt-0.5 truncate font-mono-num text-[11px] text-[#8A8F8D]">
+                            {prevSummary ? `Prev: ${prevSummary}` : "First logged session"}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="rounded-md bg-[rgba(111,158,184,0.16)] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#3B6B85]">
+                            Cardio
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => deleteExercise(ex.id)}
+                            aria-label={`Remove ${ex.name}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#8A8F8D] active:bg-[#FEF2F2] active:text-[#C2410C]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 5-Column Cardio Interval Grid */}
+                      <div className="mt-3">
+                        <div className="mb-1.5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_54px_32px] items-center gap-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8A8F8D]">
+                          <span className="text-center">Min</span>
+                          <span className="text-center">km/h</span>
+                          <span className="truncate text-center">{inclMeta.short}</span>
+                          <span className="text-center">RPE</span>
+                          <span className="text-center">✓</span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {ex.sets.map((s, idx) => {
+                            const isDone = Boolean(s.completed);
+                            const isActiveRow = !isDone && idx === firstIncompleteIdx;
+
+                            return (
+                              <div
+                                key={s.id}
+                                data-testid="cardio-row"
+                                data-completed={isDone ? "true" : "false"}
+                                className={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_54px_32px] items-center gap-1.5 rounded-[10px] px-1.5 py-1.5 transition-colors ${
+                                  isDone ? "bg-[rgba(136,171,98,0.11)]" : "bg-[#F5F3EE]"
+                                }`}
+                              >
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  defaultValue={s.durationMin || ""}
+                                  placeholder="20"
+                                  aria-label={`Interval ${idx + 1} time minutes`}
+                                  onChange={(e) =>
+                                    updateCardioSet(ex.id, s.id, "durationMin", e.target.value)
+                                  }
+                                  className={`w-full min-w-0 rounded-[8px] border bg-white px-1 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:outline-none ${
+                                    isActiveRow
+                                      ? "border-[#111414]"
+                                      : "border-[rgba(17,20,20,0.10)]"
+                                  }`}
+                                />
+
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  defaultValue={s.speedKmh || ""}
+                                  placeholder="—"
+                                  aria-label={`Interval ${idx + 1} speed km/h`}
+                                  onChange={(e) =>
+                                    updateCardioSet(ex.id, s.id, "speedKmh", e.target.value)
+                                  }
+                                  className={`w-full min-w-0 rounded-[8px] border bg-white px-1 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:outline-none ${
+                                    isActiveRow
+                                      ? "border-[#111414]"
+                                      : "border-[rgba(17,20,20,0.10)]"
+                                  }`}
+                                />
+
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  defaultValue={s.incline || ""}
+                                  placeholder={inclMeta.placeholder}
+                                  aria-label={`Interval ${idx + 1} ${inclMeta.label}`}
+                                  onChange={(e) =>
+                                    updateCardioSet(ex.id, s.id, "incline", e.target.value)
+                                  }
+                                  className={`w-full min-w-0 rounded-[8px] border bg-white px-1 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:outline-none ${
+                                    isActiveRow
+                                      ? "border-[#111414]"
+                                      : "border-[rgba(17,20,20,0.10)]"
+                                  }`}
+                                />
+
+                                <select
+                                  value={s.intensity ? String(s.intensity) : ""}
+                                  onChange={(e) =>
+                                    updateCardioSet(ex.id, s.id, "intensity", e.target.value)
+                                  }
+                                  aria-label={`Interval ${idx + 1} intensity RPE`}
+                                  className={`w-full min-w-0 rounded-[8px] border bg-white px-0.5 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:outline-none ${
+                                    isActiveRow
+                                      ? "border-[#111414]"
+                                      : "border-[rgba(17,20,20,0.10)]"
+                                  }`}
+                                >
+                                  <option value="">—</option>
+                                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                    <option key={n} value={String(n)}>
+                                      {n}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSetCompleted(ex.id, s.id)}
+                                  aria-label={`Toggle interval ${idx + 1} completed`}
+                                  aria-pressed={isDone}
+                                  className={`flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors ${
+                                    isDone
+                                      ? "bg-[#88AB62] text-white"
+                                      : "border border-[rgba(17,20,20,0.14)] bg-white text-[#8A8F8D] active:bg-[#EFEDE7]"
+                                  }`}
+                                >
+                                  <Check className="h-4 w-4" strokeWidth={2.6} />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => addSet(ex.id)}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] py-2.5 text-[12px] font-semibold text-[#111414] active:bg-[#EFEDE7]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Add Interval
+                          </button>
+                          {ex.sets.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => deleteSet(ex.id, ex.sets[ex.sets.length - 1].id)}
+                              aria-label="Remove last interval"
+                              className="flex h-[38px] items-center justify-center rounded-[10px] border border-[rgba(17,20,20,0.12)] bg-white px-3 text-[11px] font-semibold text-[#8A8F8D] active:text-[#C2410C]"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                }
+
                 const best1RM = ex.sets.reduce(
                   (best, s) => Math.max(best, estimate1RM(s.weightKg, s.reps)),
                   0
                 );
-                const firstIncompleteIdx = ex.sets.findIndex((s) => !s.completed);
 
                 return (
                   <section key={ex.id} className="dz-card p-[14px]">
@@ -644,7 +899,7 @@ export function GymTab({
             </div>
             <ExercisePickerPanel
               recentNames={loggedNames}
-              onPick={(name) => addExercise(name)}
+              onPick={(name, category) => addExercise(name, category)}
               autoFocus
             />
           </div>

@@ -1,4 +1,5 @@
-import type { WorkoutSession, WorkoutSet } from "../types";
+import type { MuscleGroup, WorkoutSession, WorkoutSet, WorkoutTemplateExercise } from "../types";
+import { getCardioInclineMeta, isCardioExercise } from "./exercises";
 import { round1 } from "./macros";
 
 export const COMMON_EXERCISES = [
@@ -28,6 +29,55 @@ export function normalizeExerciseName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+export function isValidCardioSet(s: WorkoutSet): boolean {
+  return (
+    (s.durationMin ?? 0) > 0 ||
+    (s.speedKmh ?? 0) > 0 ||
+    (s.incline ?? 0) > 0 ||
+    (s.intensity ?? 0) > 0
+  );
+}
+
+export function formatCardioSetSummary(set: WorkoutSet, exerciseName: string): string {
+  const parts: string[] = [];
+  if (set.durationMin && set.durationMin > 0) {
+    parts.push(`${round1(set.durationMin)}m`);
+  }
+  if (set.speedKmh && set.speedKmh > 0) {
+    parts.push(`${round1(set.speedKmh)} km/h`);
+  }
+  if (set.incline && set.incline > 0) {
+    const meta = getCardioInclineMeta(exerciseName);
+    if (meta.unit === "%") parts.push(`${round1(set.incline)}%`);
+    else if (meta.unit === "lvl") parts.push(`lvl ${round1(set.incline)}`);
+    else parts.push(`${round1(set.incline)}`);
+  }
+  if (set.intensity && set.intensity > 0) {
+    parts.push(`RPE ${Math.round(set.intensity)}`);
+  }
+  return parts.join(" · ");
+}
+
+export function formatCardioTarget(ex: WorkoutTemplateExercise): string | null {
+  const parts: string[] = [];
+  if (ex.targetMinutes && ex.targetMinutes > 0) {
+    parts.push(`${round1(ex.targetMinutes)} min`);
+  }
+  if (ex.targetSpeedKmh && ex.targetSpeedKmh > 0) {
+    parts.push(`${round1(ex.targetSpeedKmh)} km/h`);
+  }
+  if (ex.targetIncline && ex.targetIncline > 0) {
+    const meta = getCardioInclineMeta(ex.name);
+    if (meta.unit === "%") parts.push(`${round1(ex.targetIncline)}%`);
+    else if (meta.unit === "lvl") parts.push(`lvl ${round1(ex.targetIncline)}`);
+    else parts.push(`${round1(ex.targetIncline)}`);
+  }
+  if (ex.targetIntensity && ex.targetIntensity > 0) {
+    parts.push(`RPE ${Math.round(ex.targetIntensity)}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 export interface PreviousExerciseRef {
   date: string;
   sets: WorkoutSet[];
@@ -36,7 +86,8 @@ export interface PreviousExerciseRef {
 export function getPreviousExerciseSession(
   workouts: WorkoutSession[],
   exerciseName: string,
-  beforeDate: string
+  beforeDate: string,
+  category?: MuscleGroup
 ): PreviousExerciseRef | null {
   const target = normalizeExerciseName(exerciseName);
   if (!target) return null;
@@ -48,7 +99,10 @@ export function getPreviousExerciseSession(
   for (const session of matching) {
     const ex = session.exercises.find((e) => normalizeExerciseName(e.name) === target);
     if (ex) {
-      const validSets = ex.sets.filter((s) => s.weightKg > 0 && s.reps > 0);
+      const cardio = isCardioExercise(ex.name, category ?? ex.category);
+      const validSets = cardio
+        ? ex.sets.filter(isValidCardioSet)
+        : ex.sets.filter((s) => s.weightKg > 0 && s.reps > 0);
       if (validSets.length > 0) {
         return { date: session.date, sets: validSets };
       }
@@ -72,13 +126,16 @@ export function getExerciseHistory(
 ): ExerciseHistoryPoint[] {
   const target = normalizeExerciseName(exerciseName);
   if (!target) return [];
+  if (isCardioExercise(exerciseName)) return [];
 
   const points: ExerciseHistoryPoint[] = [];
   const sorted = [...workouts].sort((a, b) => a.date.localeCompare(b.date));
 
   for (const session of sorted) {
     const matchingExercises = session.exercises.filter(
-      (e) => normalizeExerciseName(e.name) === target
+      (e) =>
+        normalizeExerciseName(e.name) === target &&
+        !isCardioExercise(e.name, e.category)
     );
     const sets = matchingExercises.flatMap((e) =>
       e.sets.filter((s) => s.weightKg > 0 && s.reps > 0)
@@ -141,6 +198,7 @@ export function getLoggedExerciseNames(workouts: WorkoutSession[]): string[] {
   const sorted = [...workouts].sort((a, b) => b.date.localeCompare(a.date));
   for (const w of sorted) {
     for (const ex of w.exercises) {
+      if (isCardioExercise(ex.name, ex.category)) continue;
       const key = normalizeExerciseName(ex.name);
       if (key && !map.has(key)) {
         map.set(key, ex.name.trim());

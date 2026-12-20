@@ -1,5 +1,18 @@
 # Build Log — Kcal & Lift PWA
 
+## 2026-12-20 — v3.1 Cardio-Native Gym Log, Saved Workouts, Day Plan & Monthly Totals
+
+- **Cardio detection & backward-compatible data model (`ask-s2ixun`):**
+  - Added `isCardioExercise` and `getCardioInclineMeta` in `src/lib/exercises.ts` (recognizing all library cardio machines plus custom cardio names like `incline walk`, `stair steps`, `rowing`, and explicit `category: "cardio"` picks without misclassifying `Walking Lunges`).
+  - Extended `WorkoutSet`, `WorkoutExercise`, and `WorkoutTemplateExercise` with optional cardio fields (`durationMin`, `speedKmh`, `incline`, `intensity`, `targetMinutes`, `targetSpeedKmh`, `targetIncline`, `targetIntensity`, `category`), persisted cleanly through `StorageAdapter` and JSON backup export/import with 100% legacy compatibility.
+- **Gym Workout Log (Cardio card):**
+  - Cardio exercises now render a Future × Hevy cardio card (`MIN | KM/H | INCL % / LEVEL | RPE | ✓`) with steel-blue `Cardio` pill, `Prev:` summary from the last session, comma-safe inputs, 1–10 RPE selector, 1-tap sage-tinted completed checkmark toggle, and `+ Add Interval`.
+- **Saved Workouts builder & Accordion Day Plan:**
+  - Cardio exercises in `WorkoutTemplatesModal.tsx` use target Minutes / Speed / Incline-or-Level / RPE inputs instead of `sets × reps`, render formatted cardio targets in the saved list and `WeeklyCalendarCard` Accordion Day Plan, and pre-fill cardio intervals on `Start [Workout]`.
+- **PRs & Monthly Totals:**
+  - Excluded cardio exercises from lifting volume, sets, 1RM, and PRs; counted logged gym cardio minutes in `MonthlySummary` (`gymCardioMinutes`, `totalCardioMinutes`) and surfaced them in the Month tab Totals card.
+- **Verification:** `npx tsc --noEmit`, `npm test` (12 files, 47/47 passing), `npm run build`, and Playwright E2E `e2e/v31_cardio.py` at `375×667` & `390×844` all green with zero overflow and `16px` inputs.
+
 ## 2026-12-20 — v3 Future × Hevy UI Polish + Auto-Fill Macro Lookup in `+ Add Food`
 
 - **Design system & shell (`ask-josmb5`):**

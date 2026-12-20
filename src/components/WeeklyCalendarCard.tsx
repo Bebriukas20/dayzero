@@ -28,7 +28,9 @@ import type {
 } from "../types";
 import { formatShortDate, shiftDateKey, toDateKey } from "../lib/date";
 import { getWeekDates, getWeekdayKey } from "../lib/planner";
-import { getMuscleGroupForExercise } from "../lib/exercises";
+import type { MuscleGroup } from "../types";
+import { getMuscleGroupForExercise, isCardioExercise } from "../lib/exercises";
+import { formatCardioTarget } from "../lib/gym";
 import { MuscleIcon } from "./MuscleIcon";
 
 interface WeeklyCalendarCardProps {
@@ -43,7 +45,7 @@ interface WeeklyCalendarCardProps {
   onAssignDay: (day: WeekdayKey, templateId: string | null) => void;
   onSwapDays: (dayA: WeekdayKey, dayB: WeekdayKey) => void;
   onStartTemplate: (template: WorkoutTemplate) => void;
-  onQuickLogExercise: (exerciseName: string) => void;
+  onQuickLogExercise: (exerciseName: string, category?: MuscleGroup) => void;
   onOpenTemplates: () => void;
   onDeleteTemplate: (templateId: string) => void;
   datePlans?: Record<string, DatePlan[]>;
@@ -114,11 +116,16 @@ export function WeeklyCalendarCard({
   const selectedTemplateId = templateIdsInPlan(selResolved.plan)[0] ?? null;
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? null;
 
-  const strengthDates = new Set(
-    workouts.filter((w) => w.exercises.length > 0).map((w) => w.date)
-  );
+  const strengthDates = new Set<string>();
   const fightNonCardioDates = new Set<string>();
   const cardioDates = new Set<string>();
+  for (const w of workouts) {
+    if (w.exercises.length === 0) continue;
+    const hasLift = w.exercises.some((ex) => !isCardioExercise(ex.name, ex.category));
+    const hasCardio = w.exercises.some((ex) => isCardioExercise(ex.name, ex.category));
+    if (hasLift) strengthDates.add(w.date);
+    if (hasCardio) cardioDates.add(w.date);
+  }
   for (const f of fightSessions) {
     if (f.activity === "cardio") cardioDates.add(f.date);
     else fightNonCardioDates.add(f.date);
@@ -416,9 +423,11 @@ export function WeeklyCalendarCard({
               <div className="divide-y divide-[rgba(17,20,20,0.085)]">
                 {selectedTemplate.exercises.map((ex) => {
                   const isDone = completedSet.has(ex.name.toLowerCase());
-                  const group = getMuscleGroupForExercise(ex.name);
-                  const targetSpec =
-                    ex.targetSets || ex.targetReps
+                  const cardio = isCardioExercise(ex.name, ex.category);
+                  const group = cardio ? "cardio" : getMuscleGroupForExercise(ex.name);
+                  const targetSpec = cardio
+                    ? formatCardioTarget(ex)
+                    : ex.targetSets || ex.targetReps
                       ? `${ex.targetSets ?? 3} × ${ex.targetReps ?? "8-12"}`
                       : null;
                   return (
@@ -447,7 +456,7 @@ export function WeeklyCalendarCard({
 
                       <button
                         type="button"
-                        onClick={() => onQuickLogExercise(ex.name)}
+                        onClick={() => onQuickLogExercise(ex.name, ex.category)}
                         aria-label={`Log ${ex.name}`}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] text-[#555A58] active:bg-[#EFEDE7]"
                       >

@@ -1,14 +1,5 @@
-export type MuscleGroup =
-  | "legs"
-  | "glutes"
-  | "chest"
-  | "back"
-  | "shoulders"
-  | "biceps"
-  | "triceps"
-  | "abs"
-  | "fight"
-  | "cardio";
+import type { MuscleGroup } from "../types";
+export type { MuscleGroup };
 
 export interface MuscleGroupMeta {
   id: MuscleGroup;
@@ -146,7 +137,12 @@ export function getMuscleGroupForExercise(name: string): MuscleGroup {
   const exact = EXACT_MAP.get(n);
   if (exact) return exact;
 
-  if (/treadmill|stair|rowing machine|rower|erg\b|bike|cycling|jump rope|skipping|elliptical|sprint|swim|\brun\b|running|jog|cardio/.test(n)) return "cardio";
+  if (
+    /treadmill|stair|stepmill|rowing machine|rower|erg\b|ski ?erg|bike|cycling|spinning|assault|jump rope|skipping|elliptical|sprint|swim|\brun\b|running|jog|cardio|incline walk/.test(n) ||
+    (/\bwalk\b|walking/.test(n) && !/lunge|carry|farmer/.test(n))
+  ) {
+    return "cardio";
+  }
 
   if (/glute|hip thrust|kickback|step-up|sumo/.test(n)) return "glutes";
   if (/squat|leg |lunge|calf|adductor|abductor|rdl|romanian|deadlift/.test(n)) return "legs";
@@ -162,4 +158,27 @@ export function getMuscleGroupForExercise(name: string): MuscleGroup {
 
 export function getMuscleGroupLabel(group: MuscleGroup): string {
   return MUSCLE_GROUPS.find((g) => g.id === group)?.short ?? group;
+}
+
+export function isCardioExercise(name: string, category?: MuscleGroup): boolean {
+  if (category) return category === "cardio";
+  return getMuscleGroupForExercise(name) === "cardio";
+}
+
+export interface CardioInclineMeta {
+  short: string;
+  label: string;
+  unit: string;
+  placeholder: string;
+}
+
+export function getCardioInclineMeta(name: string): CardioInclineMeta {
+  const n = name.trim().toLowerCase();
+  if (/treadmill|walk|run|jog|sprint|hill|incline/.test(n)) {
+    return { short: "Incl %", label: "Incline (%)", unit: "%", placeholder: "12" };
+  }
+  if (/stair|step|bike|cycling|spinning|elliptical|row|erg|ski|assault/.test(n)) {
+    return { short: "Level", label: "Level", unit: "lvl", placeholder: "8" };
+  }
+  return { short: "Incl/Lvl", label: "Incline / Level", unit: "", placeholder: "—" };
 }

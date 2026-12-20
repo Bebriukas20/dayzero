@@ -9,6 +9,7 @@ import type {
   WorkoutSession,
 } from "../types";
 import { toDateKey } from "./date";
+import { isCardioExercise } from "./exercises";
 import { estimate1RM, normalizeExerciseName } from "./gym";
 import { round1, sumDailyMacros } from "./macros";
 import { FIGHT_ACTIVITIES, resolveDayTargets } from "./planner";
@@ -49,6 +50,8 @@ export interface MonthlySummary {
     gymSessions: number;
     totalSets: number;
     totalVolumeKg: number;
+    gymCardioMinutes: number;
+    totalCardioMinutes: number;
     fightSessions: number;
     fightMinutes: number;
     fightByActivity: Array<{
@@ -120,6 +123,7 @@ export function computeMonthlySummary(
   let gymSessions = 0;
   let totalSets = 0;
   let totalVolumeKg = 0;
+  let gymCardioMinutes = 0;
   let fightSessionsCount = 0;
   let fightMinutes = 0;
 
@@ -149,6 +153,14 @@ export function computeMonthlySummary(
     if (wk) {
       gymSessions += 1;
       for (const ex of wk.exercises) {
+        if (isCardioExercise(ex.name, ex.category)) {
+          for (const s of ex.sets) {
+            if (s.durationMin && s.durationMin > 0) {
+              gymCardioMinutes += s.durationMin;
+            }
+          }
+          continue;
+        }
         for (const s of ex.sets) {
           if (s.weightKg > 0 && s.reps > 0) {
             totalSets += 1;
@@ -223,6 +235,7 @@ export function computeMonthlySummary(
   for (const w of sortedWorkouts) {
     if (w.date > `${monthKey}-31`) continue;
     for (const ex of w.exercises) {
+      if (isCardioExercise(ex.name, ex.category)) continue;
       const key = normalizeExerciseName(ex.name);
       if (!key) continue;
       let maxW = 0;
@@ -279,6 +292,8 @@ export function computeMonthlySummary(
       gymSessions,
       totalSets,
       totalVolumeKg: Math.round(totalVolumeKg),
+      gymCardioMinutes: Math.round(gymCardioMinutes),
+      totalCardioMinutes: Math.round(gymCardioMinutes + (fightCounts.get("cardio")?.minutes ?? 0)),
       fightSessions: fightSessionsCount,
       fightMinutes: Math.round(fightMinutes),
       fightByActivity: FIGHT_ACTIVITIES.map((a) => ({

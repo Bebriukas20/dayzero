@@ -38,16 +38,34 @@ export interface FoodLogEntry {
   loggedAt: string;
 }
 
+export type MuscleGroup =
+  | "legs"
+  | "glutes"
+  | "chest"
+  | "back"
+  | "shoulders"
+  | "biceps"
+  | "triceps"
+  | "abs"
+  | "fight"
+  | "cardio";
+
 export interface WorkoutSet {
   id: string;
   weightKg: number;
   reps: number;
   completed?: boolean;
+  /** Cardio-native fields (used when exercise is Cardio; backward-compatible) */
+  durationMin?: number;
+  speedKmh?: number;
+  incline?: number;
+  intensity?: number; // RPE 1..10
 }
 
 export interface WorkoutExercise {
   id: string;
   name: string;
+  category?: MuscleGroup;
   sets: WorkoutSet[];
 }
 
@@ -64,8 +82,14 @@ export type WeekdayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 export interface WorkoutTemplateExercise {
   id: string;
   name: string;
+  category?: MuscleGroup;
   targetSets?: number;
   targetReps?: string;
+  /** Cardio-native template targets */
+  targetMinutes?: number;
+  targetSpeedKmh?: number;
+  targetIncline?: number;
+  targetIntensity?: number; // RPE 1..10
 }
 
 export interface WorkoutTemplate {

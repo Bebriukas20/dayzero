@@ -30,9 +30,9 @@ with sync_playwright() as p:
     pg.wait_for_selector("text=Tine Lettmelk", timeout=5000)
     body = pg.inner_text("body")
     assert "250.5g" in body, "grams not saved"
-    rem = re.search(r"Remaining Today\s*(\d+)", body, re.I)
+    rem = re.search(r"([\d,]+) kcal left", body)
     print("log_button:", label, "| remaining kcal:", rem.group(1) if rem else None)
-    assert rem and int(rem.group(1)) == 2200 - 115
+    assert rem and int(rem.group(1).replace(",", "")) == 2200 - 115
     assert "+10" not in body
     b.close()
 print("console/page errors:", errs, "| http>=400:", bad)

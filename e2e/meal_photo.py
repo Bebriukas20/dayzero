@@ -40,8 +40,8 @@ with sync_playwright() as p:
     pg.wait_for_selector("text=Chicken breast (raw)", timeout=5000)
     body = pg.inner_text("body")
     assert "White rice (dry)" in body and "Broccoli" in body and "Olive oil" not in body and "200.5g" in body
-    rem = re.search(r"Remaining Today\s*(\d+)", body, re.I)
-    print("remaining kcal:", rem.group(1)); assert int(rem.group(1)) == 2200 - (241 + 288 + 34)
+    rem = re.search(r"([\d,]+) kcal left", body)
+    print("remaining kcal:", rem.group(1)); assert int(rem.group(1).replace(",", "")) == 2200 - (241 + 288 + 34)
     b.close()
 print("errors:", errs, "| http>=400:", bad); assert not errs and not bad
 print("E2E_OK")

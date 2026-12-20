@@ -33,6 +33,7 @@ export function SettingsTab({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const { targets, geminiApiKey } = data.settings;
+  const caloriesOnly = data.settings.trackingMode === "calories_only";
   const macroKcalSum = Math.round(targets.protein * 4 + targets.carbs * 4 + targets.fat * 9);
 
   function updateTarget(key: keyof MacroTargets, raw: string) {
@@ -99,9 +100,42 @@ export function SettingsTab({
           <h2 className="font-display text-sm font-bold uppercase tracking-wider text-[#0E1111]">
             Daily Nutrition Targets
           </h2>
-          <span className="font-mono-num text-[11px] text-[#5A6260]">
-            Macros = {macroKcalSum} kcal
-          </span>
+          {!caloriesOnly && (
+            <span className="font-mono-num text-[11px] text-[#5A6260]">
+              Macros = {macroKcalSum} kcal
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E2E5E0] bg-[#F5F6F4] p-1" role="radiogroup" aria-label="Tracking mode">
+          {(
+            [
+              { id: "macros" as const, label: "Calories + Macros" },
+              { id: "calories_only" as const, label: "Calories Only" },
+            ] as const
+          ).map((m) => {
+            const active = (data.settings.trackingMode ?? "macros") === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() =>
+                  onUpdateSettings({
+                    ...data.settings,
+                    trackingMode: m.id === "calories_only" ? "calories_only" : undefined,
+                  })
+                }
+                className={
+                  "rounded-lg px-2 py-2 text-xs font-semibold " +
+                  (active ? "bg-[#111414] text-white" : "text-[#0E1111]")
+                }
+              >
+                {m.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -110,7 +144,7 @@ export function SettingsTab({
             { key: "protein" as const, label: "Protein (g)" },
             { key: "carbs" as const, label: "Carbs (g)" },
             { key: "fat" as const, label: "Fat (g)" },
-          ].map((item) => (
+          ].filter((item) => !caloriesOnly || item.key === "kcal").map((item) => (
             <div key={item.key}>
               <label className="mb-1 block text-xs font-medium text-[#5A6260]">{item.label}</label>
               <input
@@ -181,7 +215,7 @@ export function SettingsTab({
                   <div className="text-xs font-bold uppercase tracking-wider text-[#0E1111]">
                     {title}
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className={caloriesOnly ? "grid grid-cols-2 gap-2" : "grid grid-cols-4 gap-2"}>
                     {(
                       [
                         { key: "kcal" as const, label: "kcal" },
@@ -189,7 +223,7 @@ export function SettingsTab({
                         { key: "carbs" as const, label: "Carb g" },
                         { key: "fat" as const, label: "Fat g" },
                       ] as const
-                    ).map((f) => (
+                    ).filter((f) => !caloriesOnly || f.key === "kcal").map((f) => (
                       <div key={f.key}>
                         <label className="mb-1 block text-[11px] font-medium text-[#5A6260]">
                           {f.label}

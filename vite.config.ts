@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 function buildStamp(): Plugin {
   let outDir = "dist";
   return {
-    name: "kcal-lift-build-stamp",
+    name: "dayzero-build-stamp",
     apply: "build",
     configResolved(cfg) {
       outDir = resolve(cfg.root, cfg.build.outDir);
@@ -21,7 +21,7 @@ function buildStamp(): Plugin {
       } catch {
         /* not a git checkout */
       }
-      const version = `kcal-lift-${sha}-${Date.now()}`;
+      const version = `dayzero-${sha}-${Date.now()}`;
       const sw = resolve(outDir, "sw.js");
       if (existsSync(sw)) writeFileSync(sw, readFileSync(sw, "utf8").replaceAll("__BUILD_VERSION__", version));
       writeFileSync(resolve(outDir, "version.json"), JSON.stringify({ version }) + "\n");

@@ -184,6 +184,8 @@ export interface FoodCoachInput {
   dayMode?: "training" | "off";
   fightSessions?: string[];
   note?: string;
+  /** Calories-only mode: no protein/carb/fat goals. */
+  caloriesOnly?: boolean;
 }
 
 const SLOT_RULES: Record<string, string> = {
@@ -208,9 +210,16 @@ export function buildCoachPrompt(input: FoodCoachInput): string {
     "You are a practical nutrition coach. Reply in English.",
     `Local time: ${input.localTime}. Meal slot: ${input.timeOfDay}.`,
     `Rule for this slot (strict): ${SLOT_RULES[input.timeOfDay] ?? SLOT_RULES.Evening}`,
-    `Remaining today: ${r.kcal} kcal, ${r.protein}g protein, ${r.carbs}g carbs, ${r.fat}g fat (targets ${input.targets.kcal} kcal, ${input.targets.protein}P/${input.targets.carbs}C/${input.targets.fat}F).`,
-    `Macro furthest behind target: ${behind}. Prioritise it in every suggestion.`,
-    `Every suggestion must be at most ${kcalLeft} kcal and must not push any macro far past its remaining amount.`,
+    ...(input.caloriesOnly
+      ? [
+          `Remaining today: ${r.kcal} kcal (target ${input.targets.kcal} kcal). The user tracks calories only: there are no protein, carb or fat goals, so do not mention macro targets.`,
+          `Every suggestion must be at most ${kcalLeft} kcal. Pick filling, sensible food for the time of day.`,
+        ]
+      : [
+          `Remaining today: ${r.kcal} kcal, ${r.protein}g protein, ${r.carbs}g carbs, ${r.fat}g fat (targets ${input.targets.kcal} kcal, ${input.targets.protein}P/${input.targets.carbs}C/${input.targets.fat}F).`,
+          `Macro furthest behind target: ${behind}. Prioritise it in every suggestion.`,
+          `Every suggestion must be at most ${kcalLeft} kcal and must not push any macro far past its remaining amount.`,
+        ]),
     input.dayMode ? `Day type: ${input.dayMode === "training" ? "Training Day" : "Off Day"}.` : "",
     input.fightSessions && input.fightSessions.length > 0
       ? `Fight / conditioning logged today: ${input.fightSessions.join("; ")}. Factor this training load into recovery.`
@@ -219,7 +228,9 @@ export function buildCoachPrompt(input: FoodCoachInput): string {
     input.note?.trim() ? `User note: "${input.note.trim()}"` : "User note: none.",
     "",
     "Give 3 concrete options with realistic portions, using foods easily bought at Kiwi, Rema 1000, Coop, Extra or Spar.",
-    "Each reason: one short plain sentence (max 14 words) naming why it fits the slot and the macros.",
+    input.caloriesOnly
+      ? "Each reason: one short plain sentence (max 14 words) naming why it fits the slot and the calories left."
+      : "Each reason: one short plain sentence (max 14 words) naming why it fits the slot and the macros.",
     "Return ONLY valid JSON:",
     '{ "suggestions": [ { "name": "Food or combo", "portion": "e.g. 200g tub + 1 small banana", "grams": 280, "kcal": 240, "protein": 22, "carbs": 31, "fat": 2, "reason": "..." } ] }',
   ].join("\n");

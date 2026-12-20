@@ -275,6 +275,9 @@ export function validateAppData(raw: unknown): AppData {
   if (splitTrainingTargets) {
     settings.splitTrainingTargets = true;
   }
+  if (rawSettings.trackingMode === "calories_only") {
+    settings.trackingMode = "calories_only";
+  }
   if (rawSettings.trainingTargets && typeof rawSettings.trainingTargets === "object") {
     settings.trainingTargets = parseMacroTargets(rawSettings.trainingTargets, targets);
   }

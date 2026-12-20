@@ -112,7 +112,7 @@ with sync_playwright() as p:
     # Toggle Training -> Off Day pill -> target switches 2500 -> 2000
     pg.tap("button:has-text('Training Day')")
     pg.wait_for_selector("button:has-text('Off Day')", timeout=3000)
-    assert "/ 2000" in pg.inner_text("section")
+    assert "/ 2,000" in pg.inner_text("section")
     # Toggle back to Training Day
     pg.tap("button:has-text('Off Day')")
     pg.wait_for_selector("button:has-text('Training Day')", timeout=3000)

@@ -52,7 +52,37 @@ interface FoodTabProps {
   onUpdateEntryGrams: (entryId: string, grams: number) => void;
   onDeleteEntry: (entryId: string) => void;
   onOpenSettings: () => void;
+  caloriesOnly?: boolean;
 }
+
+type GoalTone = "left" | "hit" | "over";
+
+/** Within ±5% (or ±50 kcal / ±5 g) of the goal counts as hit. */
+export function goalStatus(consumed: number, target: number, unit: "kcal" | "g"): { tone: GoalTone; text: string } {
+  const c = Math.round(consumed);
+  const t = Math.round(target);
+  if (t <= 0) return { tone: "left", text: "No goal" };
+  const slack = Math.max(unit === "kcal" ? 50 : 5, t * 0.05);
+  const diff = c - t;
+  if (Math.abs(diff) <= slack) return { tone: "hit", text: unit === "kcal" ? "On target" : "Hit" };
+  if (diff > 0) return { tone: "over", text: `${fmt(diff)}${unit === "g" ? "g" : " kcal"} over` };
+  return { tone: "left", text: `${fmt(-diff)}${unit === "g" ? "g" : " kcal"} left` };
+}
+
+function fmt(n: number): string {
+  return Math.round(n).toLocaleString("en-US");
+}
+
+const STATUS_STYLE: Record<GoalTone, string> = {
+  left: "bg-[#1F2424] text-[#E6E8E6] border border-[#333A3A]",
+  hit: "bg-[#10B981] text-[#0B1F17]",
+  over: "bg-[#EF4444] text-white",
+};
+const STATUS_TEXT: Record<GoalTone, string> = {
+  left: "text-[#9BA3A0]",
+  hit: "text-[#34D399]",
+  over: "text-[#F87171]",
+};
 
 export function FoodTab({
   selectedDate,
@@ -76,6 +106,7 @@ export function FoodTab({
   onUpdateEntryGrams,
   onDeleteEntry,
   onOpenSettings,
+  caloriesOnly = false,
 }: FoodTabProps) {
   const [activeModal, setActiveModal] = useState<"barcode" | "label" | "meal" | "add" | "saved-meals" | "save-today" | "copy-yesterday" | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
@@ -108,6 +139,7 @@ export function FoodTab({
   const consumed = useMemo(() => sumDailyMacros(dayEntries), [dayEntries]);
   const summary = useMemo(() => calcDailyMacroSummary(consumed, targets), [consumed, targets]);
   const timeCtx = getLocalTimeContext();
+  const kcalStatus = goalStatus(summary.progress.kcal.consumed, summary.progress.kcal.target, "kcal");
 
   async function handleAskCoach(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -130,6 +162,7 @@ export function FoodTab({
         dayMode: splitTargetsEnabled ? dayMode : undefined,
         fightSessions: todayFightSessions.map(formatFightSessionSummary),
         note: coachNote,
+        caloriesOnly,
       });
       setSuggestions(res);
     } catch (err) {
@@ -176,7 +209,8 @@ export function FoodTab({
       {/* Top Day Switcher */}
       <div className="flex items-center justify-between">
         <div>
-          <div className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#5A6260]">
+          <div className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.14em] text-[#5A6260]">
+            <img src="./icons/icon.svg" alt="" className="h-4 w-4 rounded-[4px]" />
             DAYZERO
           </div>
           <h1 className="font-display text-xl font-extrabold tracking-tight text-[#0E1111]">
@@ -213,87 +247,84 @@ export function FoodTab({
         </div>
       </div>
 
-      {/* Matte-black Instrument Panel: Remaining Kcal & Macros */}
-      <section className="rounded-2xl bg-[#111414] p-4 text-white">
-        <div className="flex items-end justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9BA3A0]">
-                {summary.progress.kcal.isOver ? "Over Daily Target" : "Remaining Today"}
-              </span>
-              {splitTargetsEnabled && (
-                <button
-                  type="button"
-                  onClick={onToggleDayMode}
-                  title="Tap to switch between Training Day and Off Day target"
-                  className={`rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                    dayMode === "training"
-                      ? "bg-[#E64815] text-white"
-                      : "border border-[#333A3A] bg-[#1F2424] text-[#C5CCC9]"
-                  }`}
-                >
-                  {dayMode === "training" ? "Training Day" : "Off Day"}
-                </button>
-              )}
-            </div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span
-                className={`font-display text-5xl leading-none font-extrabold tabular-nums ${
-                  summary.progress.kcal.isOver ? "text-[#F87171]" : "text-white"
-                }`}
-              >
-                {summary.progress.kcal.isOver
-                  ? `+${Math.abs(summary.progress.kcal.remaining)}`
-                  : summary.progress.kcal.remaining}
-              </span>
-              <span className="font-mono-num text-sm font-medium text-[#9BA3A0]">kcal</span>
-            </div>
-          </div>
-          <div className="text-right font-mono-num">
-            <div className="text-sm font-semibold text-white">
-              {summary.progress.kcal.consumed}
-              <span className="text-[#9BA3A0]"> / {summary.progress.kcal.target}</span>
-            </div>
-            <div className="text-[11px] text-[#9BA3A0]">eaten / target</div>
-          </div>
+      {/* Matte-black card: eaten vs goal */}
+      <section className="rounded-2xl bg-[#111414] p-4 text-white" data-testid="intake-card">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9BA3A0]">
+            Eaten today
+          </span>
+          {splitTargetsEnabled && (
+            <button
+              type="button"
+              onClick={onToggleDayMode}
+              title="Tap to switch between Training Day and Off Day target"
+              className={
+                "rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider transition-colors " +
+                (dayMode === "training"
+                  ? "bg-[#E64815] text-white"
+                  : "border border-[#333A3A] bg-[#1F2424] text-[#C5CCC9]")
+              }
+            >
+              {dayMode === "training" ? "Training Day" : "Off Day"}
+            </button>
+          )}
         </div>
 
-        {/* Main kcal bar */}
-        <div className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-[#242A2A]">
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <span className="font-display text-5xl leading-none font-extrabold tabular-nums">
+              {fmt(summary.progress.kcal.consumed)}
+            </span>
+            <span className="font-mono-num text-sm font-medium text-[#9BA3A0]">
+              / {fmt(summary.progress.kcal.target)} kcal
+            </span>
+          </div>
+          <span
+            data-testid="kcal-status"
+            className={"shrink-0 rounded-md px-2 py-1 font-mono-num text-xs font-bold " + STATUS_STYLE[kcalStatus.tone]}
+          >
+            {kcalStatus.text}
+          </span>
+        </div>
+
+        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#242A2A]">
           <div
-            className={`h-full rounded-full transition-all duration-300 ${
-              summary.progress.kcal.isOver ? "bg-[#EF4444]" : "bg-[#E64815]"
-            }`}
-            style={{ width: `${summary.progress.kcal.percent}%` }}
+            className={
+              "h-full rounded-full transition-all duration-300 " +
+              (kcalStatus.tone === "over" ? "bg-[#EF4444]" : kcalStatus.tone === "hit" ? "bg-[#10B981]" : "bg-[#E64815]")
+            }
+            style={{ width: summary.progress.kcal.percent + "%" }}
           />
         </div>
 
-        {/* 3 Macro Columns */}
-        <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[#242A2A] pt-3.5">
-          {macroBars.map((m) => (
-            <div key={m.key}>
-              <div className="flex items-baseline justify-between">
-                <span className="text-[11px] font-medium text-[#9BA3A0]">{m.label}</span>
-                <span
-                  className={`font-mono-num text-xs font-semibold ${
-                    m.item.isOver ? "text-[#F87171]" : "text-white"
-                  }`}
-                >
-                  {m.item.isOver ? `+${Math.abs(m.item.remaining)}g` : `${m.item.remaining}g`}
-                </span>
-              </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#242A2A]">
-                <div
-                  className={`h-full rounded-full ${m.barColor}`}
-                  style={{ width: `${m.item.percent}%` }}
-                />
-              </div>
-              <div className="mt-1 font-mono-num text-[10px] text-[#7D8582]">
-                {m.item.consumed}/{m.item.target}g
-              </div>
+        {caloriesOnly ? (
+          (consumed.protein > 0 || consumed.carbs > 0 || consumed.fat > 0) && (
+            <div className="mt-3 font-mono-num text-[11px] text-[#7D8582]" data-testid="macro-ref">
+              Logged: P {Math.round(consumed.protein)}g · C {Math.round(consumed.carbs)}g · F {Math.round(consumed.fat)}g
             </div>
-          ))}
-        </div>
+          )
+        ) : (
+          <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[#242A2A] pt-3.5">
+            {macroBars.map((m) => {
+              const st = goalStatus(m.item.consumed, m.item.target, "g");
+              return (
+                <div key={m.key} className="min-w-0">
+                  <div className="text-[11px] font-medium text-[#9BA3A0]">{m.label}</div>
+                  <div className="mt-0.5 font-mono-num text-sm font-semibold text-white">
+                    {Math.round(m.item.consumed)}
+                    <span className="text-[#7D8582]"> / {Math.round(m.item.target)}g</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#242A2A]">
+                    <div className={"h-full rounded-full " + m.barColor} style={{ width: m.item.percent + "%" }} />
+                  </div>
+                  <div className={"mt-1 font-mono-num text-[10px] font-semibold " + STATUS_TEXT[st.tone]}>
+                    {st.text}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Quick-Add Actions (2x2) */}

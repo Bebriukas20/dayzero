@@ -431,6 +431,7 @@ export function App() {
             onUpdateEntryGrams={handleUpdateEntryGrams}
             onDeleteEntry={handleDeleteEntry}
             onOpenSettings={() => setActiveTab("settings")}
+            caloriesOnly={data.settings.trackingMode === "calories_only"}
           />
         )}
         {activeTab === "gym" && (

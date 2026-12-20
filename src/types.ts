@@ -118,6 +118,8 @@ export type DatePlan =
   | { kind: "cardio" }
   | { kind: "off" };
 
+export type TrackingMode = "macros" | "calories_only";
+
 export type DayMode = "training" | "off";
 
 export interface AppSettings {
@@ -127,6 +129,8 @@ export interface AppSettings {
   offDayTargets?: MacroTargets;
   dayModeOverrides?: Record<string, DayMode>;
   geminiApiKey: string;
+  /** "calories_only" hides protein/carb/fat goals. Default "macros". */
+  trackingMode?: TrackingMode;
 }
 
 export interface AppData {

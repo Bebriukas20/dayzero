@@ -1,6 +1,6 @@
 import type { FoodItem } from "../types";
 import { makeId } from "./date";
-import { round1 } from "./macros";
+import { parseNum, round1 } from "./macros";
 
 export interface OffParsedProduct {
   name: string;
@@ -17,7 +17,7 @@ function readNum(obj: Record<string, unknown>, keys: string[]): number | null {
   for (const k of keys) {
     const v = obj[k];
     if (v === undefined || v === null || v === "") continue;
-    const n = typeof v === "number" ? v : Number(v);
+    const n = parseNum(v);
     if (Number.isFinite(n) && n >= 0) return n;
   }
   return null;

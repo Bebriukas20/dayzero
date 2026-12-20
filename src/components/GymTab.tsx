@@ -1,3 +1,4 @@
+import { parseNum } from "../lib/macros";
 import { useMemo, useState } from "react";
 import {
   ChevronLeft,
@@ -140,7 +141,7 @@ export function GymTab({
 
   function updateSet(exerciseId: string, setId: string, field: "weightKg" | "reps", raw: string) {
     if (!currentSession) return;
-    const val = Math.max(0, Number(raw) || 0);
+    const val = Math.max(0, parseNum(raw) || 0);
     const updated: WorkoutSession = {
       ...currentSession,
       exercises: currentSession.exercises.map((ex) => {
@@ -387,17 +388,17 @@ export function GymTab({
                                 {idx + 1}
                               </span>
                               <input
-                                type="number"
+                                type="text"
                                 inputMode="decimal"
-                                value={s.weightKg || ""}
+                                defaultValue={s.weightKg || ""}
                                 placeholder="0"
                                 onChange={(e) => updateSet(ex.id, s.id, "weightKg", e.target.value)}
                                 className="w-full rounded-lg border border-[#D4D9D3] bg-[#F9FAF8] px-2.5 py-2 font-mono-num text-sm font-semibold text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"
                               />
                               <input
-                                type="number"
-                                inputMode="numeric"
-                                value={s.reps || ""}
+                                type="text"
+                                inputMode="decimal"
+                                defaultValue={s.reps || ""}
                                 placeholder="0"
                                 onChange={(e) => updateSet(ex.id, s.id, "reps", e.target.value)}
                                 className="w-full rounded-lg border border-[#D4D9D3] bg-[#F9FAF8] px-2.5 py-2 font-mono-num text-sm font-semibold text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"

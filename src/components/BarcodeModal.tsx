@@ -21,6 +21,7 @@ export function BarcodeModal({ savedFoods, onClose, onLogFood }: BarcodeModalPro
 
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const mountedRef = useRef(true);
+  const handlingRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -47,6 +48,17 @@ export function BarcodeModal({ savedFoods, onClose, onLogFood }: BarcodeModalPro
   }
 
   async function handleBarcodeFound(code: string) {
+    // html5-qrcode fires the success callback ~10x per second; handle only the first hit
+    if (handlingRef.current) return;
+    handlingRef.current = true;
+    try {
+      await lookupAndOpen(code);
+    } finally {
+      handlingRef.current = false;
+    }
+  }
+
+  async function lookupAndOpen(code: string) {
     await stopCamera();
     setError(null);
 

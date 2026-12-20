@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, X } from "lucide-react";
 import type { FoodSource } from "../types";
-import { calcMacrosForGrams } from "../lib/macros";
+import { calcMacrosForGrams, parseNum } from "../lib/macros";
 
 export interface ConfirmFoodDraft {
   name: string;
@@ -33,18 +33,23 @@ export function ConfirmFoodSheet({ title, initial, onCancel, onConfirm }: Confir
   const [saveToLibrary, setSaveToLibrary] = useState(true);
 
   const per100 = {
-    kcalPer100g: Math.max(0, Number(kcal100) || 0),
-    proteinPer100g: Math.max(0, Number(p100) || 0),
-    carbsPer100g: Math.max(0, Number(c100) || 0),
-    fatPer100g: Math.max(0, Number(f100) || 0),
+    kcalPer100g: Math.max(0, parseNum(kcal100) || 0),
+    proteinPer100g: Math.max(0, parseNum(p100) || 0),
+    carbsPer100g: Math.max(0, parseNum(c100) || 0),
+    fatPer100g: Math.max(0, parseNum(f100) || 0),
   };
-  const portionGrams = Math.max(0, Number(grams) || 0);
+  const portionGrams = Math.max(0, parseNum(grams) || 0);
   const totals = calcMacrosForGrams(per100, portionGrams);
 
   const canSubmit = name.trim().length > 0 && portionGrams > 0;
 
+  function submit() {
+    if (!canSubmit) return;
+    onConfirm({ ...initial, name: name.trim(), ...per100, grams: portionGrams, saveToLibrary });
+  }
+
   return (
-    <div className="space-y-4">
+    <form noValidate onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-4">
       <div className="flex items-center justify-between border-b border-[#E2E5E0] pb-3">
         <h3 className="font-display text-lg font-bold tracking-tight text-[#0E1111]">{title}</h3>
         <button
@@ -82,7 +87,7 @@ export function ConfirmFoodSheet({ title, initial, onCancel, onConfirm }: Confir
                 type="button"
                 onClick={() => setGrams(String(preset))}
                 className={`rounded-md px-2 py-0.5 font-mono-num text-xs font-medium ${
-                  Number(grams) === preset
+                  parseNum(grams) === preset
                     ? "bg-[#111414] text-white"
                     : "border border-[#D4D9D3] bg-white text-[#5A6260]"
                 }`}
@@ -94,7 +99,7 @@ export function ConfirmFoodSheet({ title, initial, onCancel, onConfirm }: Confir
         </div>
         <div className="flex items-center gap-2">
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
             value={grams}
             onChange={(e) => setGrams(e.target.value)}
@@ -126,7 +131,7 @@ export function ConfirmFoodSheet({ title, initial, onCancel, onConfirm }: Confir
                 {field.label}
               </label>
               <input
-                type="number"
+                type="text"
                 inputMode="decimal"
                 value={field.val}
                 onChange={(e) => field.set(e.target.value)}
@@ -147,23 +152,16 @@ export function ConfirmFoodSheet({ title, initial, onCancel, onConfirm }: Confir
         Save to my food library for 1-tap reuse
       </label>
 
+      <div className="sticky bottom-0 -mx-4 bg-white px-4 pt-2 pb-1">
       <button
-        type="button"
+        type="submit"
         disabled={!canSubmit}
-        onClick={() =>
-          onConfirm({
-            ...initial,
-            name: name.trim(),
-            ...per100,
-            grams: portionGrams,
-            saveToLibrary,
-          })
-        }
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E64815] px-4 py-3.5 text-sm font-semibold text-white active:bg-[#CC3E10] disabled:opacity-40"
       >
         <Check className="h-4 w-4" />
         Log {totals.kcal} kcal
       </button>
-    </div>
+      </div>
+    </form>
   );
 }

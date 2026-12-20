@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { CoachSuggestion, FoodItem, FoodLogEntry, MacroTargets } from "../types";
 import { formatDayHeading, getLocalTimeContext, shiftDateKey, toDateKey } from "../lib/date";
-import { calcDailyMacroSummary, calcMacrosForGrams, sumDailyMacros } from "../lib/macros";
+import { calcDailyMacroSummary, calcMacrosForGrams, sumDailyMacros, parseNum } from "../lib/macros";
 import { askFoodCoach } from "../lib/gemini";
 import { BarcodeModal } from "./BarcodeModal";
 import { LabelPhotoModal } from "./LabelPhotoModal";
@@ -106,7 +106,7 @@ export function FoodTab({
   }
 
   function commitEditGrams(entryId: string) {
-    const g = Math.max(1, Number(editGrams) || 0);
+    const g = Math.max(1, parseNum(editGrams) || 0);
     if (g > 0) onUpdateEntryGrams(entryId, g);
     setEditingEntryId(null);
   }
@@ -417,7 +417,7 @@ export function FoodTab({
                         carbsPer100g: entry.carbsPer100g ?? 0,
                         fatPer100g: entry.fatPer100g ?? 0,
                       },
-                      Number(editGrams) || 0
+                      parseNum(editGrams) || 0
                     )
                   : null;
 
@@ -459,7 +459,7 @@ export function FoodTab({
                   {isEditing && (
                     <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-[#F5F6F4] p-2">
                       <input
-                        type="number"
+                        type="text"
                         inputMode="decimal"
                         value={editGrams}
                         onChange={(e) => setEditGrams(e.target.value)}

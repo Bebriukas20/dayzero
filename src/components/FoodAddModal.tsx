@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import type { FoodItem } from "../types";
-import { calcMacrosForGrams, round1 } from "../lib/macros";
+import { calcMacrosForGrams, round1, parseNum } from "../lib/macros";
 import { ConfirmFoodSheet, type ConfirmFoodDraft } from "./ConfirmFoodSheet";
 
 interface FoodAddModalProps {
@@ -39,11 +39,11 @@ export function FoodAddModal({ savedFoods, onClose, onLogFood }: FoodAddModalPro
 
   function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const portionGrams = Math.max(1, Number(grams) || 100);
-    const rawKcal = Math.max(0, Number(kcal) || 0);
-    const rawP = Math.max(0, Number(protein) || 0);
-    const rawC = Math.max(0, Number(carbs) || 0);
-    const rawF = Math.max(0, Number(fat) || 0);
+    const portionGrams = Math.max(1, parseNum(grams) || 100);
+    const rawKcal = Math.max(0, parseNum(kcal) || 0);
+    const rawP = Math.max(0, parseNum(protein) || 0);
+    const rawC = Math.max(0, parseNum(carbs) || 0);
+    const rawF = Math.max(0, parseNum(fat) || 0);
 
     const factor = basis === "serving" ? 100 / portionGrams : 1;
     onLogFood({
@@ -60,21 +60,21 @@ export function FoodAddModal({ savedFoods, onClose, onLogFood }: FoodAddModalPro
   }
 
   const manualPreview = useMemo(() => {
-    const g = Math.max(0, Number(grams) || 0);
+    const g = Math.max(0, parseNum(grams) || 0);
     if (basis === "serving") {
       return {
-        kcal: Math.round(Math.max(0, Number(kcal) || 0)),
-        protein: round1(Math.max(0, Number(protein) || 0)),
-        carbs: round1(Math.max(0, Number(carbs) || 0)),
-        fat: round1(Math.max(0, Number(fat) || 0)),
+        kcal: Math.round(Math.max(0, parseNum(kcal) || 0)),
+        protein: round1(Math.max(0, parseNum(protein) || 0)),
+        carbs: round1(Math.max(0, parseNum(carbs) || 0)),
+        fat: round1(Math.max(0, parseNum(fat) || 0)),
       };
     }
     return calcMacrosForGrams(
       {
-        kcalPer100g: Number(kcal) || 0,
-        proteinPer100g: Number(protein) || 0,
-        carbsPer100g: Number(carbs) || 0,
-        fatPer100g: Number(fat) || 0,
+        kcalPer100g: parseNum(kcal) || 0,
+        proteinPer100g: parseNum(protein) || 0,
+        carbsPer100g: parseNum(carbs) || 0,
+        fatPer100g: parseNum(fat) || 0,
       },
       g
     );
@@ -237,7 +237,7 @@ export function FoodAddModal({ savedFoods, onClose, onLogFood }: FoodAddModalPro
                         {field.label}
                       </label>
                       <input
-                        type="number"
+                        type="text"
                         inputMode="decimal"
                         value={field.val}
                         onChange={(e) => field.set(e.target.value)}
@@ -254,7 +254,7 @@ export function FoodAddModal({ savedFoods, onClose, onLogFood }: FoodAddModalPro
                       Portion (g)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       inputMode="decimal"
                       value={grams}
                       onChange={(e) => setGrams(e.target.value)}
@@ -283,7 +283,7 @@ export function FoodAddModal({ savedFoods, onClose, onLogFood }: FoodAddModalPro
 
                 <button
                   type="submit"
-                  disabled={!name.trim() || !(Number(grams) > 0)}
+                  disabled={!name.trim() || !(parseNum(grams) > 0)}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E64815] px-4 py-3.5 text-sm font-semibold text-white active:bg-[#CC3E10] disabled:opacity-40"
                 >
                   <Check className="h-4 w-4" />

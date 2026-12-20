@@ -1,8 +1,8 @@
 import type { CoachSuggestion, LabelScanResult, MacroTargets } from "../types";
-import { round1 } from "./macros";
+import { parseNum, round1 } from "./macros";
 
 const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
 function stripJsonFence(text: string): string {
   const trimmed = text.trim();
@@ -11,7 +11,7 @@ function stripJsonFence(text: string): string {
 }
 
 function toNum(v: unknown, fallback = 0): number {
-  const n = typeof v === "number" ? v : Number(v);
+  const n = parseNum(v);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
@@ -21,13 +21,14 @@ export function extractGeminiText(payload: unknown): string {
   }
   const p = payload as {
     error?: { message?: string };
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
   };
   if (p.error?.message) {
     throw new Error(p.error.message);
   }
   const text = p.candidates?.[0]?.content?.parts
-    ?.map((part) => (typeof part.text === "string" ? part.text : ""))
+    ?.filter((part) => !part.thought)
+    .map((part) => (typeof part.text === "string" ? part.text : ""))
     .join("")
     .trim();
   if (!text) {
@@ -127,6 +128,10 @@ export async function scanNutritionLabel(
 
   const prompt = [
     "Read this nutrition facts label carefully.",
+    "The label may be in Norwegian (Næringsinnhold, Energi kJ/kcal, Fett, hvorav mettede, Karbohydrater, hvorav sukkerarter, Kostfiber, Protein, Salt), Lithuanian (Maistinė vertė, Energinė vertė, Riebalai, Angliavandeniai, Baltymai), Swedish, Danish, German or another EU language.",
+    "Use the per 100 g (pr. 100 g) column. Numbers may use a decimal comma: 6,5 g means 6.5.",
+    "Use total Karbohydrater/carbohydrates (not the sugars sub-line) and total Fett/fat (not saturated).",
+    "productName must be short and readable in English: translate generic words, keep brand names.",
     "Return ONLY valid JSON with these exact keys:",
     "{",
     '  "productName": "short product name if visible, else Scanned Food",',
@@ -140,9 +145,9 @@ export async function scanNutritionLabel(
     "If the label only shows per serving, convert to per 100g using the serving weight.",
   ].join("\n");
 
-  const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(key)}`, {
+  const res = await fetch(GEMINI_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [
         {
@@ -193,7 +198,7 @@ export async function askFoodCoach(
     input.note?.trim() ? `User note: "${input.note.trim()}"` : "User note: none.",
     "",
     "Give 3 concrete, everyday food or snack ideas that fit the remaining calories/macros and the time of day.",
-    "Use realistic grocery foods (e.g. Skyr, cottage cheese, eggs, chicken, oats, banana, berries, protein shake, salmon, rice cakes, nuts).",
+    "Reply in English. The user lives in Norway: suggest foods easily bought at Kiwi, Rema 1000, Coop, Extra or Spar (e.g. Skyr, cottage cheese, Kesam, eggs, kyllingfilet, laks, havregryn, knekkebrød, banana, berries, protein shake, nuts).",
     "Keep each reason to one short plain sentence (max 14 words), no fluff.",
     "Return ONLY valid JSON with this exact schema:",
     "{",
@@ -212,9 +217,9 @@ export async function askFoodCoach(
     "}",
   ].join("\n");
 
-  const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(key)}`, {
+  const res = await fetch(GEMINI_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {

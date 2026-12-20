@@ -92,3 +92,13 @@ export function calcDailyMacroSummary(consumed: MacroTargets, targets: MacroTarg
     progress: { kcal, protein, carbs, fat },
   };
 }
+
+/** Parses user/API numbers, accepting decimal comma ("12,4") as used on Norwegian iPhones and labels. */
+export function parseNum(v: unknown): number {
+  if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
+  if (typeof v !== "string") return NaN;
+  const s = v.trim().replace(/\s+/g, "").replace(",", ".");
+  if (!s) return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}

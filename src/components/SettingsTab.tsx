@@ -1,3 +1,4 @@
+import { parseNum } from "../lib/macros";
 import { useRef, useState } from "react";
 import {
   AlertCircle,
@@ -35,7 +36,7 @@ export function SettingsTab({
   const macroKcalSum = Math.round(targets.protein * 4 + targets.carbs * 4 + targets.fat * 9);
 
   function updateTarget(key: keyof MacroTargets, raw: string) {
-    const val = Math.max(0, Number(raw) || 0);
+    const val = Math.max(0, parseNum(raw) || 0);
     onUpdateSettings({
       ...data.settings,
       targets: {
@@ -113,8 +114,8 @@ export function SettingsTab({
             <div key={item.key}>
               <label className="mb-1 block text-xs font-medium text-[#5A6260]">{item.label}</label>
               <input
-                type="number"
-                inputMode="numeric"
+                type="text"
+                inputMode="decimal"
                 value={targets[item.key] || ""}
                 onChange={(e) => updateTarget(item.key, e.target.value)}
                 className="w-full rounded-xl border border-[#D4D9D3] bg-[#F9FAF8] px-3 py-2.5 font-mono-num text-base font-semibold text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"

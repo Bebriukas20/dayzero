@@ -1,4 +1,5 @@
 import { parseNum } from "./macros";
+import { EXTRA_WHOLE_FOODS } from "./wholeFoodsData";
 
 export interface WholeFoodEntry {
   id: string;
@@ -11,7 +12,7 @@ export interface WholeFoodEntry {
   defaultGrams: number;
 }
 
-export const WHOLE_FOODS: WholeFoodEntry[] = [
+const BASE_WHOLE_FOODS: WholeFoodEntry[] = [
   // Poultry & Meat
   {
     id: "chicken-breast-raw",
@@ -400,6 +401,21 @@ export const WHOLE_FOODS: WholeFoodEntry[] = [
   },
 ];
 
+function mergeFoods(base: WholeFoodEntry[], extra: WholeFoodEntry[]): WholeFoodEntry[] {
+  const ids = new Set(base.map((e) => e.id));
+  const names = new Set(base.map((e) => e.name.toLowerCase()));
+  const out = [...base];
+  for (const e of extra) {
+    if (ids.has(e.id) || names.has(e.name.toLowerCase())) continue;
+    ids.add(e.id);
+    names.add(e.name.toLowerCase());
+    out.push(e);
+  }
+  return out;
+}
+
+export const WHOLE_FOODS: WholeFoodEntry[] = mergeFoods(BASE_WHOLE_FOODS, EXTRA_WHOLE_FOODS);
+
 /**
  * Parses leading or trailing gram amounts from a food query, e.g.:
  *   "100g raw chicken breast" -> { query: "raw chicken breast", grams: 100 }
@@ -434,27 +450,40 @@ export function parseFoodQueryWithGrams(raw: string): { query: string; grams: nu
   return { query: trimmed, grams: null };
 }
 
+function wordStarts(text: string, tok: string): boolean {
+  return text.split(/[\s/(),.-]+/).some((w) => w.startsWith(tok));
+}
+
 function scoreEntry(entry: WholeFoodEntry, tokens: string[], fullQuery: string): number {
-  const haystack = [entry.name, ...entry.aliases].map((s) => s.toLowerCase());
-  if (haystack.some((h) => h === fullQuery)) return 100;
-  if (haystack.some((h) => h.startsWith(fullQuery))) return 80;
-  if (haystack.some((h) => h.includes(fullQuery))) return 65;
+  const name = entry.name.toLowerCase();
+  const haystack = [name, ...entry.aliases.map((a) => a.toLowerCase())];
+  let base = 0;
+  if (haystack.some((h) => h === fullQuery)) base = 100;
+  else if (haystack.some((h) => h.startsWith(fullQuery))) base = 80;
+  else if (haystack.some((h) => h.includes(fullQuery))) base = 65;
 
   const joined = haystack.join(" ");
   let matched = 0;
+  let wordHits = 0;
+  let nameHits = 0;
   for (const tok of tokens) {
     if (joined.includes(tok)) matched += 1;
+    if (haystack.some((h) => wordStarts(h, tok))) wordHits += 1;
+    if (wordStarts(name, tok)) nameHits += 1;
   }
-  if (matched === 0) return 0;
-  if (matched === tokens.length) return 55 + matched * 2;
-  return matched * 12;
+  if (base === 0) {
+    if (matched === 0) return 0;
+    base = matched === tokens.length ? 50 + matched * 2 : matched * 10;
+  }
+  // Prefer whole-word hits, hits in the display name, and shorter (more generic) names.
+  return base + wordHits * 3 + nameHits * 4 - Math.min(name.length, 40) / 20;
 }
 
-export function searchWholeFoods(rawQuery: string, limit = 6): WholeFoodEntry[] {
+export function searchWholeFoods(rawQuery: string, limit = 15): WholeFoodEntry[] {
   const { query } = parseFoodQueryWithGrams(rawQuery);
   const clean = query.trim().toLowerCase();
   if (!clean) return [];
-  const tokens = clean.split(/\s+/).filter((t) => t.length >= 2);
+  const tokens = clean.split(/\s+/).filter((t) => t.length >= 2 || /\d/.test(t));
   if (tokens.length === 0) return [];
 
   return WHOLE_FOODS.map((entry) => ({

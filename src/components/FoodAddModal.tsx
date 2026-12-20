@@ -59,7 +59,7 @@ export function FoodAddModal({
 
   const wholeFoodMatches = useMemo(() => {
     if (!parsedName.query || autoFillSource) return [];
-    return searchWholeFoods(name, 5);
+    return searchWholeFoods(name, 15);
   }, [name, parsedName.query, autoFillSource]);
 
   const filteredFoods = useMemo(() => {
@@ -369,9 +369,9 @@ export function FoodAddModal({
                       className="overflow-hidden rounded-[10px] border border-[rgba(17,20,20,0.10)] bg-[#FAF9F6]"
                     >
                       <div className="border-b border-[rgba(17,20,20,0.085)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
-                        Tap to auto-fill per 100g
+                        Tap to auto-fill per 100g · {wholeFoodMatches.length} match{wholeFoodMatches.length === 1 ? "" : "es"}
                       </div>
-                      <div className="divide-y divide-[rgba(17,20,20,0.085)]">
+                      <div className="max-h-[264px] divide-y divide-[rgba(17,20,20,0.085)] overflow-y-auto overscroll-contain">
                         {wholeFoodMatches.map((item) => (
                           <button
                             key={item.id}
@@ -383,7 +383,7 @@ export function FoodAddModal({
                               {item.name}
                             </span>
                             <span className="shrink-0 font-mono-num text-[11px] text-[#555A58]">
-                              {item.kcalPer100g} kcal · P{item.proteinPer100g} C{item.carbsPer100g} F{item.fatPer100g}
+                              {item.kcalPer100g} kcal · P {item.proteinPer100g} · C {item.carbsPer100g} · F {item.fatPer100g}
                             </span>
                           </button>
                         ))}

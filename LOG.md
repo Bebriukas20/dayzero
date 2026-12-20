@@ -111,3 +111,6 @@
 - Month "Plan this day" is multi-select: saved workouts, Gym, Cardio and fight types toggle on/off and combine on one date (e.g. "Legs / Abs / Cardio · Cardio · Sparring"). Off Day clears the rest; any training item clears Off Day. Unticking the last item leaves Off Day; "Clear · use weekly default" still falls back to Mon–Sun.
 - datePlans values are now lists. Old single-object plans (v2.3 storage and backups) are converted on load/import; duplicates and invalid items dropped.
 - Mixed days get a soft 135° diagonal tint split on Month and Gym calendars. Gym day plan shows the first saved workout plus the full combined label; any non-off item = Training Day targets.
+
+## v3.4 — 2026-12-20
+- "What should I eat?" card: Close pill (X) beside Ask appears once suggestions or an error are open; one tap clears them and collapses the card.

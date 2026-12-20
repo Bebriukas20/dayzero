@@ -14,6 +14,7 @@ import {
   ScanText,
   Settings,
   Trash2,
+  X,
 } from "lucide-react";
 import type { CoachSuggestion, DayMode, FightSession, FoodItem, FoodLogEntry, MacroTargets, SavedMeal } from "../types";
 import { formatDayHeading, getLocalTimeContext, shiftDateKey, toDateKey } from "../lib/date";
@@ -155,6 +156,12 @@ export function FoodTab({
       : kcalDiff >= 0
         ? `${fmt(kcalDiff)} left`
         : `${fmt(-kcalDiff)} over`;
+
+  function closeCoach() {
+    setCoachOpen(false);
+    setCoachError(null);
+    setSuggestions([]);
+  }
 
   async function handleAskCoach(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -397,6 +404,19 @@ export function FoodTab({
             </div>
           </div>
 
+          <div className="flex shrink-0 items-center gap-1.5">
+          {coachOpen && (coachError || suggestions.length > 0) && (
+            <button
+              type="button"
+              aria-label="Close suggestions"
+              data-testid="coach-close"
+              onClick={closeCoach}
+              className="flex h-[34px] items-center gap-1 rounded-[10px] border border-[rgba(245,243,238,0.16)] px-2.5 text-xs font-semibold text-[#F5F3EE] active:bg-[rgba(255,255,255,0.08)]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2.2} />
+              Close
+            </button>
+          )}
           <button
             type="button"
             disabled={coachLoading}
@@ -405,6 +425,7 @@ export function FoodTab({
           >
             {coachLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Ask"}
           </button>
+          </div>
         </div>
 
         <form onSubmit={(e) => void handleAskCoach(e)} className="mt-3">

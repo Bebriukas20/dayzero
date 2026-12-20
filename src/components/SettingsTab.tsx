@@ -52,7 +52,7 @@ export function SettingsTab({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `kcallift-backup-${toDateKey()}.json`;
+    a.download = `dayzero-backup-${toDateKey()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

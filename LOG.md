@@ -48,3 +48,9 @@
 - New Cardio group (10 exercises) with its own SVG icon and keyword inference.
 - SW cache now auto-versioned per build (replaces manual kcal-lift-vN bumps).
 - Auto-update: build stamps dist/sw.js (__BUILD_VERSION__) and writes dist/version.json; SW skipWaiting/claim, network-first HTML, cache-first /assets; client checks for updates on load, foreground, focus and every 5 min, reloads once on controllerchange (only if a previous controller existed).
+
+## v2.3 — 2026-12-20
+- Rebrand to DAYZERO (title, manifest, Food header, README, backup file dayzero-backup-YYYY-MM-DD.json). Temporary icon: bold 0 on #111414 with #E85D26 bar. Storage key kcal_lift_data_v1 unchanged, so no data is lost.
+- Month planner: tap any date → "Plan this day": saved workouts, Gym, Cardio, Off Day, Fight (Sparring / Bag Work / Grappling / Conditioning), Clear · use weekly default.
+- New datePlans (per date) in storage + backups; overrides the Mon–Sun schedule on Month and Gym calendars, the Gym day plan (check-off, Load All) and training/off-day targets.
+- Planned days = light tint + dashed outline; completed = solid fill + dots.

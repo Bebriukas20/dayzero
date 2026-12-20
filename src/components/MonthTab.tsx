@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Dumbbell, Flame, Trophy, Utensils } from "lucide-react";
-import type { AppData } from "../types";
+import type { AppData, DatePlan, FightActivityType } from "../types";
+import { planLabel, plannedTileStyle } from "../lib/datePlans";
 import { formatShortDate, toDateKey } from "../lib/date";
 import { computeMonthlySummary, shiftMonth } from "../lib/monthly";
 import { fightActivityLabel } from "../lib/planner";
@@ -9,6 +10,7 @@ interface MonthTabProps {
   data: AppData;
   selectedDate: string;
   onJumpToDate: (date: string, tab: "food" | "gym") => void;
+  onSetDatePlan: (date: string, plan: DatePlan | null) => void;
 }
 
 const WEEKDAY_TWO = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -22,7 +24,28 @@ function cellFill(hasGym: boolean, hasFight: boolean): string | undefined {
   return undefined;
 }
 
-export function MonthTab({ data, selectedDate, onJumpToDate }: MonthTabProps) {
+const FIGHT_PICKS: Array<{ id: FightActivityType; label: string }> = [
+  { id: "sparring", label: "Sparring" },
+  { id: "bag_work", label: "Bag Work" },
+  { id: "grappling", label: "Grappling" },
+  { id: "conditioning", label: "Conditioning" },
+];
+
+function samePlan(a: DatePlan | null, b: DatePlan): boolean {
+  if (!a || a.kind !== b.kind) return false;
+  if (a.kind === "template" && b.kind === "template") return a.templateId === b.templateId;
+  if (a.kind === "fight" && b.kind === "fight") return a.activity === b.activity;
+  return true;
+}
+
+function pillClass(active: boolean): string {
+  return (
+    "rounded-lg px-2.5 py-1.5 text-xs font-semibold " +
+    (active ? "bg-[#111414] text-white" : "border border-[#D4D9D3] bg-white text-[#0E1111] active:bg-[#F5F6F4]")
+  );
+}
+
+export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: MonthTabProps) {
   const [initY, initM] = selectedDate.split("-").map(Number);
   const [viewYear, setViewYear] = useState(initY);
   const [viewMonth, setViewMonth] = useState(initM);
@@ -123,10 +146,14 @@ export function MonthTab({ data, selectedDate, onJumpToDate }: MonthTabProps) {
                 key={cell.date}
                 type="button"
                 onClick={() => setPickedDate(cell.date)}
-                aria-label={cell.date}
-                style={bg ? { background: bg } : undefined}
+                aria-label={cell.date + " " + planLabel(cell.plan, data.workoutTemplates)}
+                style={bg ? { background: bg } : (cell.planSource === "date" || cell.date >= todayKey ? plannedTileStyle(cell.plan) : null) ?? undefined}
                 className={`relative flex aspect-square w-full flex-col justify-between rounded-xl border p-1.5 text-left transition-all ${
-                  bg ? "border-transparent text-[#0E1111]" : "border-[#E2E5E0] bg-white text-[#0E1111]"
+                  bg
+                    ? "border-transparent text-[#0E1111]"
+                    : (cell.planSource === "date" || cell.date >= todayKey ? plannedTileStyle(cell.plan) : null)
+                      ? "border-dashed text-[#0E1111]"
+                      : "border-[#E2E5E0] bg-white text-[#0E1111]"
                 } ${isPicked ? "ring-2 ring-[#111414]" : ""}`}
               >
                 <div className="flex flex-col items-start">
@@ -180,6 +207,14 @@ export function MonthTab({ data, selectedDate, onJumpToDate }: MonthTabProps) {
           <span className="flex items-center gap-2">
             <span className="h-3 w-3 shrink-0 rounded-[4px] border border-[#D4D9D3] bg-white" />
             Off / Quiet day
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-3 w-3 shrink-0 rounded-[4px] border border-dashed border-[#88AB62] bg-[#88AB6233]" />
+            Planned (not done)
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-3 w-3 shrink-0 rounded-[4px] border border-dashed border-[#6F9EB8] bg-[#6F9EB833]" />
+            Planned cardio
           </span>
           <span className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0E7C5B]" />
@@ -248,6 +283,83 @@ export function MonthTab({ data, selectedDate, onJumpToDate }: MonthTabProps) {
                   .map((f) => `${fightActivityLabel(f.activity)} ${f.durationMin}m`)
                   .join(" · ")}
               </div>
+            )}
+          </div>
+
+          {/* Plan This Day */}
+          <div className="mt-3 space-y-2.5 border-t border-[#ECEFED] pt-3" data-testid="plan-day">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                Plan this day
+              </span>
+              <span className="min-w-0 truncate text-xs font-semibold text-[#0E1111]">
+                {planLabel(pickedCell.plan, data.workoutTemplates)}
+                {pickedCell.planSource === "weekly" ? " · weekly" : ""}
+              </span>
+            </div>
+
+            {data.workoutTemplates.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {data.workoutTemplates.map((tpl) => {
+                  const plan: DatePlan = { kind: "template", templateId: tpl.id };
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => onSetDatePlan(pickedCell.date, plan)}
+                      className={pillClass(pickedCell.planSource === "date" && samePlan(pickedCell.plan, plan))}
+                    >
+                      {tpl.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { plan: { kind: "gym" } as DatePlan, label: "Gym" },
+                  { plan: { kind: "cardio" } as DatePlan, label: "Cardio" },
+                  { plan: { kind: "off" } as DatePlan, label: "Off Day" },
+                ]
+              ).map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  onClick={() => onSetDatePlan(pickedCell.date, o.plan)}
+                  className={pillClass(pickedCell.planSource === "date" && samePlan(pickedCell.plan, o.plan))}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[#C23B0E]">Fight</span>
+              {FIGHT_PICKS.map((f) => {
+                const plan: DatePlan = { kind: "fight", activity: f.id };
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => onSetDatePlan(pickedCell.date, plan)}
+                    className={pillClass(pickedCell.planSource === "date" && samePlan(pickedCell.plan, plan))}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {pickedCell.planSource === "date" && (
+              <button
+                type="button"
+                onClick={() => onSetDatePlan(pickedCell.date, null)}
+                className="text-xs font-semibold text-[#5A6260] underline underline-offset-2"
+              >
+                Clear · use weekly default
+              </button>
             )}
           </div>
         </section>

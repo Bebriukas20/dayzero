@@ -177,7 +177,7 @@ export function FoodTab({
       <div className="flex items-center justify-between">
         <div>
           <div className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#5A6260]">
-            Kcal &amp; Lift
+            DAYZERO
           </div>
           <h1 className="font-display text-xl font-extrabold tracking-tight text-[#0E1111]">
             {formatDayHeading(selectedDate, todayKey)}

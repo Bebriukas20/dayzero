@@ -111,6 +111,13 @@ export interface SavedMeal {
   updatedAt: string;
 }
 
+export type DatePlan =
+  | { kind: "template"; templateId: string }
+  | { kind: "gym" }
+  | { kind: "fight"; activity?: FightActivityType }
+  | { kind: "cardio" }
+  | { kind: "off" };
+
 export type DayMode = "training" | "off";
 
 export interface AppSettings {
@@ -133,6 +140,8 @@ export interface AppData {
   fightSessions: FightSession[];
   savedMeals: SavedMeal[];
   completedPlanExercises?: Record<string, string[]>;
+  /** Per-date plans from the Month planner; override the weekly schedule. */
+  datePlans?: Record<string, DatePlan>;
 }
 
 export interface LabelScanResult {

@@ -1,7 +1,7 @@
 {
-  "name": "Kcal & Lift",
-  "short_name": "Kcal & Lift",
-  "description": "Fast daily calorie, macro, and gym workout log for iPhone.",
+  "name": "DAYZERO",
+  "short_name": "DAYZERO",
+  "description": "Food, macros, gym and fight log for iPhone.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

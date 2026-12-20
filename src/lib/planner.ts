@@ -99,7 +99,9 @@ export interface ResolvedDayTargets {
 
 export function resolveDayTargets(
   dateKey: string,
-  data: Pick<AppData, "settings" | "weeklySchedule" | "workouts" | "fightSessions">
+  data: Pick<AppData, "settings" | "weeklySchedule" | "workouts" | "fightSessions"> & {
+    datePlans?: AppData["datePlans"];
+  }
 ): ResolvedDayTargets {
   const { settings, weeklySchedule, workouts, fightSessions } = data;
   if (!settings.splitTrainingTargets) {
@@ -132,6 +134,17 @@ export function resolveDayTargets(
       splitEnabled: true,
       source: "logged",
       targets: trainingTargets,
+    };
+  }
+
+  const datePlan = data.datePlans?.[dateKey];
+  if (datePlan) {
+    const training = datePlan.kind !== "off";
+    return {
+      mode: training ? "training" : "off",
+      splitEnabled: true,
+      source: "schedule",
+      targets: training ? trainingTargets : offDayTargets,
     };
   }
 

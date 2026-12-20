@@ -1,4 +1,4 @@
-# Kcal & Lift (iPhone Fitness & Diet PWA)
+# DAYZERO (iPhone food, macros & training PWA)
 
 Fast, local-first daily calorie/macro tracker, AI meal coach, and gym progression log built for iPhone Home Screen use.
 

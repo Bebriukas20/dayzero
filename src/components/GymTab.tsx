@@ -1,3 +1,4 @@
+import type { DatePlan } from "../types";
 import { useMemo, useState } from "react";
 import {
   ChevronLeft,
@@ -41,6 +42,7 @@ interface GymTabProps {
   workouts: WorkoutSession[];
   templates: WorkoutTemplate[];
   weeklySchedule: WeeklySchedule;
+  datePlans?: Record<string, DatePlan>;
   fightSessions: FightSession[];
   completedPlanExercises: string[];
   onTogglePlanExercise: (exerciseName: string) => void;
@@ -59,6 +61,7 @@ export function GymTab({
   workouts,
   templates,
   weeklySchedule,
+  datePlans,
   fightSessions,
   completedPlanExercises,
   onTogglePlanExercise,
@@ -311,6 +314,7 @@ export function GymTab({
           onSelectDate={onChangeDate}
           templates={templates}
           schedule={weeklySchedule}
+          datePlans={datePlans}
           workouts={workouts}
           fightSessions={fightSessions}
           completedPlanExercises={completedPlanExercises}

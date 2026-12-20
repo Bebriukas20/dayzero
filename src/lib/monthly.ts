@@ -1,3 +1,5 @@
+import { isTrainingPlan, resolvePlanForDate, type PlanSource } from "./datePlans";
+import type { DatePlan } from "../types";
 import type {
   AppData,
   FightActivityType,
@@ -9,7 +11,7 @@ import type {
 import { toDateKey } from "./date";
 import { estimate1RM, normalizeExerciseName } from "./gym";
 import { round1, sumDailyMacros } from "./macros";
-import { FIGHT_ACTIVITIES, getWeekdayKey, resolveDayTargets } from "./planner";
+import { FIGHT_ACTIVITIES, resolveDayTargets } from "./planner";
 
 export type NutritionStatus = "none" | "on_target" | "under" | "over";
 
@@ -25,6 +27,8 @@ export interface MonthDayCell {
   gymExercises: string[];
   fightSessions: FightSession[];
   foodEntriesCount: number;
+  plan: DatePlan | null;
+  planSource: PlanSource;
 }
 
 export interface MonthPR {
@@ -165,8 +169,8 @@ export function computeMonthlySummary(
     }
 
     const resolved = resolveDayTargets(date, data);
-    const scheduled = data.weeklySchedule[getWeekdayKey(date)];
-    const isOffDay = !hasGym && !hasFight && scheduled === null;
+    const resolvedPlan = resolvePlanForDate(date, data);
+    const isOffDay = !hasGym && !hasFight && !isTrainingPlan(resolvedPlan.plan);
 
     const consumed = sumDailyMacros(entries);
     let nutritionStatus: NutritionStatus = "none";
@@ -205,6 +209,8 @@ export function computeMonthlySummary(
       gymExercises: wk ? wk.exercises.map((e) => e.name) : [],
       fightSessions: fights,
       foodEntriesCount: entries.length,
+      plan: resolvedPlan.plan,
+      planSource: resolvedPlan.source,
     });
   }
 

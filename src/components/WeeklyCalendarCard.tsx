@@ -1,3 +1,4 @@
+import { planLabel, plannedTileStyle, resolvePlanForDate } from "../lib/datePlans";
 import { useState } from "react";
 import {
   ArrowLeftRight,
@@ -11,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type {
+  DatePlan,
   FightSession,
   WeekdayKey,
   WeeklySchedule,
@@ -37,6 +39,7 @@ interface WeeklyCalendarCardProps {
   onQuickLogExercise: (exerciseName: string) => void;
   onOpenTemplates: () => void;
   onDeleteTemplate: (templateId: string) => void;
+  datePlans?: Record<string, DatePlan>;
 }
 
 const TWO_LETTER_DAY: Record<WeekdayKey, string> = {
@@ -52,15 +55,13 @@ const TWO_LETTER_DAY: Record<WeekdayKey, string> = {
 // Sogningar-inspired muted-bold calendar fills
 const COLOR_GYM = "#88AB62";      // sage green (logged strength)
 const COLOR_FIGHT = "#DE7E5D";    // warm terracotta (logged fight/cond)
-const COLOR_PLANNED = "#6F9EB8";  // calm steel blue (planned workout, not yet logged)
 
-function tileBackground(hasGym: boolean, hasFight: boolean, hasPlan: boolean): string | undefined {
+function tileBackground(hasGym: boolean, hasFight: boolean): string | undefined {
   if (hasGym && hasFight) {
     return `linear-gradient(135deg, ${COLOR_GYM} 50%, ${COLOR_FIGHT} 50%)`;
   }
   if (hasGym) return COLOR_GYM;
   if (hasFight) return COLOR_FIGHT;
-  if (hasPlan) return COLOR_PLANNED;
   return undefined;
 }
 
@@ -79,6 +80,7 @@ export function WeeklyCalendarCard({
   onQuickLogExercise,
   onOpenTemplates,
   onDeleteTemplate,
+  datePlans,
 }: WeeklyCalendarCardProps) {
   const [swapSource, setSwapSource] = useState<WeekdayKey | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -88,7 +90,9 @@ export function WeeklyCalendarCard({
   const todayKey = toDateKey();
   const weekDays = getWeekDates(selectedDate);
   const selectedWd = getWeekdayKey(selectedDate);
-  const selectedTemplateId = schedule[selectedWd];
+  const selResolved = resolvePlanForDate(selectedDate, { weeklySchedule: schedule, datePlans });
+  const selectedTemplateId =
+    selResolved.plan?.kind === "template" ? selResolved.plan.templateId : null;
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? null;
 
   const templateMap = new Map(templates.map((t) => [t.id, t]));
@@ -186,15 +190,19 @@ export function WeeklyCalendarCard({
         ))}
 
         {weekDays.map((day) => {
-          const tplId = schedule[day.key];
-          const tpl = tplId ? templateMap.get(tplId) : null;
+          const dayResolved = resolvePlanForDate(day.date, { weeklySchedule: schedule, datePlans });
+          const dayPlan = dayResolved.plan;
+          const tpl = dayPlan?.kind === "template" ? templateMap.get(dayPlan.templateId) ?? null : null;
+          const dayLabel = planLabel(dayPlan, templates);
           const isSelected = day.date === selectedDate;
           const isToday = day.date === todayKey;
           const isSwapOrigin = swapSource === day.key;
           const hasGym = strengthDates.has(day.date);
           const fightCount = fightCountByDate.get(day.date) ?? 0;
           const hasFight = fightCount > 0;
-          const bg = tileBackground(hasGym, hasFight, Boolean(tpl));
+          const bg = tileBackground(hasGym, hasFight);
+          const planned =
+            bg || (dayResolved.source !== "date" && day.date < todayKey) ? null : plannedTileStyle(dayPlan);
           const dotCount = Math.min(3, (hasGym ? 1 : 0) + fightCount);
 
           return (
@@ -202,10 +210,14 @@ export function WeeklyCalendarCard({
               key={day.key}
               type="button"
               onClick={() => handleDayTap(day.key, day.date)}
-              aria-label={`${day.label} ${day.dayNum} ${tpl ? tpl.name : "Off Day"}`}
-              style={bg ? { background: bg } : undefined}
+              aria-label={`${day.label} ${day.dayNum} ${dayLabel}`}
+              style={bg ? { background: bg } : planned ?? undefined}
               className={`relative flex aspect-square w-full flex-col justify-between rounded-xl border p-1.5 text-left transition-all ${
-                bg ? "border-transparent text-[#0E1111]" : "border-[#E2E5E0] bg-white text-[#0E1111]"
+                bg
+                  ? "border-transparent text-[#0E1111]"
+                  : planned
+                    ? "border-dashed text-[#0E1111]"
+                    : "border-[#E2E5E0] bg-white text-[#0E1111]"
               } ${
                 isSwapOrigin
                   ? "ring-2 ring-[#E64815] ring-offset-1"
@@ -247,7 +259,7 @@ export function WeeklyCalendarCard({
             Fight
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[4px]" style={{ background: COLOR_PLANNED }} />
+            <span className="h-2.5 w-2.5 rounded-[4px] border border-dashed border-[#88AB62] bg-[#88AB6233]" />
             Planned
           </span>
           <span className="flex items-center gap-1.5">
@@ -282,6 +294,11 @@ export function WeeklyCalendarCard({
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
                     {weekDays.find((d) => d.key === selectedWd)?.label} Plan
                   </span>
+                  {selResolved.source === "date" && (
+                    <span className="rounded-md bg-[#111414] px-1.5 py-px text-[10px] font-semibold text-white">
+                      This date
+                    </span>
+                  )}
                   <span
                     className={`rounded-md px-1.5 py-px font-mono-num text-[10px] font-bold ${
                       doneCount === selectedTemplate.exercises.length && selectedTemplate.exercises.length > 0
@@ -308,7 +325,7 @@ export function WeeklyCalendarCard({
                 {weekDays.find((d) => d.key === selectedWd)?.label} Plan
               </div>
               <div className="truncate font-display text-base font-bold text-[#5A6260]">
-                Off Day
+                {planLabel(selResolved.plan, templates)}
               </div>
             </div>
           )}

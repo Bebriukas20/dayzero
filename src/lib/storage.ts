@@ -1,3 +1,5 @@
+import { parseDatePlan } from "./datePlans";
+import type { DatePlan } from "../types";
 import type {
   AppData,
   DayMode,
@@ -40,6 +42,7 @@ export function createEmptyAppData(): AppData {
     fightSessions: [],
     savedMeals: [],
     completedPlanExercises: {},
+    datePlans: {},
   };
 }
 
@@ -302,6 +305,16 @@ export function validateAppData(raw: unknown): AppData {
     }
   }
 
+  const datePlans: Record<string, DatePlan> = {};
+  if (obj.datePlans && typeof obj.datePlans === "object") {
+    const ids = new Set(workoutTemplates.map((t) => t.id));
+    for (const [dateKey, rawPlan] of Object.entries(obj.datePlans as Record<string, unknown>)) {
+      if (!DATE_RE.test(dateKey)) continue;
+      const plan = parseDatePlan(rawPlan, ids);
+      if (plan) datePlans[dateKey] = plan;
+    }
+  }
+
   return {
     version: 1,
     settings,
@@ -313,6 +326,7 @@ export function validateAppData(raw: unknown): AppData {
     fightSessions,
     savedMeals,
     completedPlanExercises,
+    datePlans,
   };
 }
 

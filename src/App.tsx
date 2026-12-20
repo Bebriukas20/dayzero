@@ -323,19 +323,19 @@ export function App() {
   function handleDeleteTemplate(templateId: string) {
     setData((prev) => {
       const r = removeTemplate(prev.workoutTemplates, prev.weeklySchedule, templateId);
-      const datePlans = Object.fromEntries(
-        Object.entries(prev.datePlans ?? {}).filter(
-          ([, p]) => !(p.kind === "template" && p.templateId === templateId)
-        )
-      );
+      const datePlans: Record<string, DatePlan[]> = {};
+      for (const [k, list] of Object.entries(prev.datePlans ?? {})) {
+        const kept = list.filter((p) => !(p.kind === "template" && p.templateId === templateId));
+        if (kept.length > 0) datePlans[k] = kept;
+      }
       return { ...prev, workoutTemplates: r.templates, weeklySchedule: r.schedule, datePlans };
     });
   }
 
-  function handleSetDatePlan(date: string, plan: DatePlan | null) {
+  function handleSetDatePlan(date: string, plan: DatePlan[] | null) {
     setData((prev) => {
       const datePlans = { ...(prev.datePlans ?? {}) };
-      if (plan) datePlans[date] = plan;
+      if (plan && plan.length > 0) datePlans[date] = plan;
       else delete datePlans[date];
       return { ...prev, datePlans };
     });

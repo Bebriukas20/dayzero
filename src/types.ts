@@ -145,7 +145,7 @@ export interface AppData {
   savedMeals: SavedMeal[];
   completedPlanExercises?: Record<string, string[]>;
   /** Per-date plans from the Month planner; override the weekly schedule. */
-  datePlans?: Record<string, DatePlan>;
+  datePlans?: Record<string, DatePlan[]>;
 }
 
 export interface LabelScanResult {

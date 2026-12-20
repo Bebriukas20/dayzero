@@ -59,3 +59,8 @@
 - Food card now shows eaten vs goal: big "2,390 / 2,500 kcal", status pill (N kcal left / On target / N kcal over, ±5% or ±50 kcal counts as on target) and bar; macros show eaten / goal g with Hit / left / over.
 - Settings › Tracking mode: Calories + Macros (default) or Calories Only (settings.trackingMode, in backups). Calories Only hides P/C/F goal inputs (incl. training/off-day), shows only kcal on the Food card plus a muted "Logged: P · C · F" line, and tells the AI coach there are no macro goals.
 - Official DAYZERO icon "Reset Zero" from Designer Grok: icon.svg, 192/512 manifest PNGs, 180 apple-touch-icon, small mark next to the DAYZERO wordmark.
+
+## v2.5 — 2026-12-20
+- Month "Plan this day" is multi-select: saved workouts, Gym, Cardio and fight types toggle on/off and combine on one date (e.g. "Legs / Abs / Cardio · Cardio · Sparring"). Off Day clears the rest; any training item clears Off Day. Unticking the last item leaves Off Day; "Clear · use weekly default" still falls back to Mon–Sun.
+- datePlans values are now lists. Old single-object plans (v2.3 storage and backups) are converted on load/import; duplicates and invalid items dropped.
+- Mixed days get a soft 135° diagonal tint split on Month and Gym calendars. Gym day plan shows the first saved workout plus the full combined label; any non-off item = Training Day targets.

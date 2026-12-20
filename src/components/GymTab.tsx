@@ -42,7 +42,7 @@ interface GymTabProps {
   workouts: WorkoutSession[];
   templates: WorkoutTemplate[];
   weeklySchedule: WeeklySchedule;
-  datePlans?: Record<string, DatePlan>;
+  datePlans?: Record<string, DatePlan[]>;
   fightSessions: FightSession[];
   completedPlanExercises: string[];
   onTogglePlanExercise: (exerciseName: string) => void;

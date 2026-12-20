@@ -138,8 +138,8 @@ export function resolveDayTargets(
   }
 
   const datePlan = data.datePlans?.[dateKey];
-  if (datePlan) {
-    const training = datePlan.kind !== "off";
+  if (datePlan && datePlan.length > 0) {
+    const training = datePlan.some((p) => p.kind !== "off");
     return {
       mode: training ? "training" : "off",
       splitEnabled: true,

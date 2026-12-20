@@ -27,7 +27,7 @@ export interface MonthDayCell {
   gymExercises: string[];
   fightSessions: FightSession[];
   foodEntriesCount: number;
-  plan: DatePlan | null;
+  plan: DatePlan[];
   planSource: PlanSource;
 }
 

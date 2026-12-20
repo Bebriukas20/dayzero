@@ -1,4 +1,4 @@
-import { planLabel, plannedTileStyle, resolvePlanForDate } from "../lib/datePlans";
+import { planLabel, plannedTileStyle, resolvePlanForDate, templateIdsInPlan } from "../lib/datePlans";
 import { useState } from "react";
 import {
   ArrowLeftRight,
@@ -39,7 +39,7 @@ interface WeeklyCalendarCardProps {
   onQuickLogExercise: (exerciseName: string) => void;
   onOpenTemplates: () => void;
   onDeleteTemplate: (templateId: string) => void;
-  datePlans?: Record<string, DatePlan>;
+  datePlans?: Record<string, DatePlan[]>;
 }
 
 const TWO_LETTER_DAY: Record<WeekdayKey, string> = {
@@ -91,8 +91,7 @@ export function WeeklyCalendarCard({
   const weekDays = getWeekDates(selectedDate);
   const selectedWd = getWeekdayKey(selectedDate);
   const selResolved = resolvePlanForDate(selectedDate, { weeklySchedule: schedule, datePlans });
-  const selectedTemplateId =
-    selResolved.plan?.kind === "template" ? selResolved.plan.templateId : null;
+  const selectedTemplateId = templateIdsInPlan(selResolved.plan)[0] ?? null;
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? null;
 
   const templateMap = new Map(templates.map((t) => [t.id, t]));
@@ -192,7 +191,8 @@ export function WeeklyCalendarCard({
         {weekDays.map((day) => {
           const dayResolved = resolvePlanForDate(day.date, { weeklySchedule: schedule, datePlans });
           const dayPlan = dayResolved.plan;
-          const tpl = dayPlan?.kind === "template" ? templateMap.get(dayPlan.templateId) ?? null : null;
+          const firstTplId = templateIdsInPlan(dayPlan)[0];
+          const tpl = firstTplId ? templateMap.get(firstTplId) ?? null : null;
           const dayLabel = planLabel(dayPlan, templates);
           const isSelected = day.date === selectedDate;
           const isToday = day.date === todayKey;
@@ -312,6 +312,11 @@ export function WeeklyCalendarCard({
                 <div className="truncate font-display text-base font-bold text-[#0E1111]">
                   {selectedTemplate.name}
                 </div>
+                {selResolved.plan.length > 1 && (
+                  <div className="truncate text-[11px] font-medium text-[#5A6260]">
+                    {planLabel(selResolved.plan, templates)}
+                  </div>
+                )}
               </div>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-[#5A6260] transition-transform ${

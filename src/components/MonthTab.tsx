@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Dumbbell, Flame, Trophy, Utensils } from "lucide-react";
 import type { AppData, DatePlan, FightActivityType } from "../types";
-import { planLabel, plannedTileStyle } from "../lib/datePlans";
+import { planLabel, plannedTileStyle, samePlan, togglePlanItem } from "../lib/datePlans";
 import { formatShortDate, toDateKey } from "../lib/date";
 import { computeMonthlySummary, shiftMonth } from "../lib/monthly";
 import { fightActivityLabel } from "../lib/planner";
@@ -10,7 +10,7 @@ interface MonthTabProps {
   data: AppData;
   selectedDate: string;
   onJumpToDate: (date: string, tab: "food" | "gym") => void;
-  onSetDatePlan: (date: string, plan: DatePlan | null) => void;
+  onSetDatePlan: (date: string, plan: DatePlan[] | null) => void;
 }
 
 const WEEKDAY_TWO = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -31,13 +31,6 @@ const FIGHT_PICKS: Array<{ id: FightActivityType; label: string }> = [
   { id: "conditioning", label: "Conditioning" },
 ];
 
-function samePlan(a: DatePlan | null, b: DatePlan): boolean {
-  if (!a || a.kind !== b.kind) return false;
-  if (a.kind === "template" && b.kind === "template") return a.templateId === b.templateId;
-  if (a.kind === "fight" && b.kind === "fight") return a.activity === b.activity;
-  return true;
-}
-
 function pillClass(active: boolean): string {
   return (
     "rounded-lg px-2.5 py-1.5 text-xs font-semibold " +
@@ -46,6 +39,13 @@ function pillClass(active: boolean): string {
 }
 
 export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: MonthTabProps) {
+  function toggle(date: string, current: DatePlan[], item: DatePlan) {
+    const active = current.some((p) => samePlan(p, item));
+    if (item.kind === "off" && active) return onSetDatePlan(date, null);
+    const next = togglePlanItem(current, item);
+    onSetDatePlan(date, next.length > 0 ? next : [{ kind: "off" }]);
+  }
+
   const [initY, initM] = selectedDate.split("-").map(Number);
   const [viewYear, setViewYear] = useState(initY);
   const [viewMonth, setViewMonth] = useState(initM);
@@ -292,7 +292,7 @@ export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: Mo
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
                 Plan this day
               </span>
-              <span className="min-w-0 truncate text-xs font-semibold text-[#0E1111]">
+              <span className="min-w-0 text-right text-xs font-semibold text-[#0E1111]" data-testid="plan-summary">
                 {planLabel(pickedCell.plan, data.workoutTemplates)}
                 {pickedCell.planSource === "weekly" ? " · weekly" : ""}
               </span>
@@ -306,8 +306,9 @@ export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: Mo
                     <button
                       key={tpl.id}
                       type="button"
-                      onClick={() => onSetDatePlan(pickedCell.date, plan)}
-                      className={pillClass(pickedCell.planSource === "date" && samePlan(pickedCell.plan, plan))}
+                      onClick={() => toggle(pickedCell.date, pickedCell.plan, plan)}
+                      aria-pressed={pickedCell.plan.some((p) => samePlan(p, plan))}
+                      className={pillClass(pickedCell.plan.some((p) => samePlan(p, plan)))}
                     >
                       {tpl.name}
                     </button>
@@ -327,8 +328,9 @@ export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: Mo
                 <button
                   key={o.label}
                   type="button"
-                  onClick={() => onSetDatePlan(pickedCell.date, o.plan)}
-                  className={pillClass(pickedCell.planSource === "date" && samePlan(pickedCell.plan, o.plan))}
+                  onClick={() => toggle(pickedCell.date, pickedCell.plan, o.plan)}
+                  aria-pressed={pickedCell.plan.some((p) => samePlan(p, o.plan))}
+                  className={pillClass(pickedCell.plan.some((p) => samePlan(p, o.plan)))}
                 >
                   {o.label}
                 </button>
@@ -343,8 +345,9 @@ export function MonthTab({ data, selectedDate, onJumpToDate, onSetDatePlan }: Mo
                   <button
                     key={f.id}
                     type="button"
-                    onClick={() => onSetDatePlan(pickedCell.date, plan)}
-                    className={pillClass(pickedCell.planSource === "date" && samePlan(pickedCell.plan, plan))}
+                    onClick={() => toggle(pickedCell.date, pickedCell.plan, plan)}
+                    aria-pressed={pickedCell.plan.some((p) => samePlan(p, plan))}
+                      className={pillClass(pickedCell.plan.some((p) => samePlan(p, plan)))}
                   >
                     {f.label}
                   </button>

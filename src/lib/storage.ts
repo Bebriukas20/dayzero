@@ -308,13 +308,13 @@ export function validateAppData(raw: unknown): AppData {
     }
   }
 
-  const datePlans: Record<string, DatePlan> = {};
+  const datePlans: Record<string, DatePlan[]> = {};
   if (obj.datePlans && typeof obj.datePlans === "object") {
     const ids = new Set(workoutTemplates.map((t) => t.id));
     for (const [dateKey, rawPlan] of Object.entries(obj.datePlans as Record<string, unknown>)) {
       if (!DATE_RE.test(dateKey)) continue;
       const plan = parseDatePlan(rawPlan, ids);
-      if (plan) datePlans[dateKey] = plan;
+      if (plan.length > 0) datePlans[dateKey] = plan;
     }
   }
 

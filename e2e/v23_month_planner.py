@@ -40,7 +40,7 @@ with sync_playwright() as p:
         plan(pg, "2026-12-26", "Cardio")
         plan(pg, "2026-12-29", "Legs / Abs / Cardio")
         no_overflow(pg, f"month planner {vw}")
-        for d, lab in [("2026-12-22", "Upper Strength"), ("2026-12-23", "Off Day"), ("2026-12-24", "Fight · Sparring"), ("2026-12-26", "Cardio")]:
+        for d, lab in [("2026-12-22", "Upper Strength"), ("2026-12-23", "Off Day"), ("2026-12-24", "Legs / Abs / Cardio · Sparring"), ("2026-12-26", "Cardio")]:
             assert pg.locator(f"button[aria-label='{d} {lab}']").count() == 1, (d, lab)
 
         # Clear falls back to the weekly default (Tue 29 weekly = none -> Off Day)
@@ -50,7 +50,7 @@ with sync_playwright() as p:
 
         pg.reload(wait_until="networkidle")
         pg.tap("nav button:has-text('Month')")
-        pg.wait_for_selector("button[aria-label='2026-12-24 Fight · Sparring']", timeout=4000)
+        pg.wait_for_selector("button[aria-label='2026-12-24 Legs / Abs / Cardio · Sparring']", timeout=4000)
 
         if PREVIEW and vw == 390:
             pg.locator("button[aria-label^='2026-12-22']").tap()
@@ -63,7 +63,7 @@ with sync_playwright() as p:
         pg.locator("section button:text-is('Gym')").first.tap()
         pg.wait_for_selector("button[aria-label='Tuesday 22 Upper Strength']", timeout=4000)
         assert pg.locator("button[aria-label='Wednesday 23 Off Day']").count() == 1
-        assert pg.locator("button[aria-label='Thursday 24 Fight · Sparring']").count() == 1
+        assert pg.locator("button[aria-label='Thursday 24 Legs / Abs / Cardio · Sparring']").count() == 1
         assert pg.locator("button[aria-label='Saturday 26 Cardio']").count() == 1
         dp = pg.locator("[data-testid='day-plan']")
         assert "Upper Strength" in dp.inner_text() and "This date" in dp.inner_text()

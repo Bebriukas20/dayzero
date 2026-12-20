@@ -42,6 +42,7 @@ export interface WorkoutSet {
   id: string;
   weightKg: number;
   reps: number;
+  completed?: boolean;
 }
 
 export interface WorkoutExercise {

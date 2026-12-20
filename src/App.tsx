@@ -406,7 +406,7 @@ export function App() {
   ];
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[#F5F6F4] sm:border-x sm:border-[#DCE0DA]">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[#F5F3EE] sm:border-x sm:border-[rgba(17,20,20,0.085)]">
       <main className="safe-top flex-1 px-4 pb-24">
         {activeTab === "food" && (
           <FoodTab
@@ -478,7 +478,7 @@ export function App() {
       {/* Fixed iPhone Bottom Tab Bar */}
       <nav
         aria-label="Primary navigation"
-        className="safe-bottom fixed right-0 bottom-0 left-0 z-40 mx-auto max-w-[480px] border-t border-[#E2E5E0] bg-white"
+        className="safe-bottom fixed right-0 bottom-0 left-0 z-40 mx-auto max-w-[480px] border-t border-[rgba(17,20,20,0.085)] bg-white/95 backdrop-blur-xs"
       >
         <div className="grid grid-cols-4 px-2 pt-1.5">
           {tabs.map((t) => {
@@ -490,10 +490,10 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab(t.id)}
                 className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors ${
-                  active ? "text-[#E64815]" : "text-[#5A6260]"
+                  active ? "text-[#E85D26]" : "text-[#555A58]"
                 }`}
               >
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 2} />
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.1 : 1.75} />
                 <span className="text-[11px] font-semibold tracking-tight">{t.label}</span>
               </button>
             );

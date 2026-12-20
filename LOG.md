@@ -1,5 +1,18 @@
 # Build Log — Kcal & Lift PWA
 
+## 2026-12-20 — v3 Future × Hevy UI Polish + Auto-Fill Macro Lookup in `+ Add Food`
+
+- **Design system & shell (`ask-josmb5`):**
+  - Applied Designer Grok's approved Future × Hevy v3 tokens across all 4 tabs: warm off-white `#F5F3EE` canvas, crisp `#FFFFFF` `16px` hairline-bordered cards (`1px solid rgba(17,20,20,0.085)`), `Barlow` + `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`) hierarchy, Reset Zero SVG mark in the compact header, and clean translucent bottom nav (`#E85D26` active accent).
+  - **Food tab:** Light white `Eaten / Goal` hero card with `Training Day` / `On target` / remaining delta pills and a 3-column macro strip that collapses cleanly in Calories-Only mode; 4-across capture row (`Barcode | Label Photo | Meal Photo | + Add Food` in `#E85D26`); matte-charcoal `#111414` `"What should I eat?"` AI card with minimal orange compass badge; hairline Food Log with `Saved Meals` and `Copy Yesterday`.
+  - **Gym tab:** Elevated Sogningar weekly calendar with ISO week header and sage completion pill, collapsible Accordion Day Plan (`Assign`, `Swap`, circular sage checks), `Workout | Fight & Cond. | PRs` segmented control, and **Hevy-grade 5-column set table** (`SET | PREVIOUS | KG | REPS | ✓`) with 1-tap completed set checkmark toggle + sage row tint + persisted `WorkoutSet.completed` + orange `1RM` pill. No Rest Timer.
+  - **Month tab:** Elevated Sogningar full-month calendar (solid, dashed planned, diagonal multi-activity splits, selected ring, today dot), inline multi-select `Plan this day` card (`N selected` pill, swatch + check toggles), and 2×2 `Training & Nutrition Totals` grid with left accent bars.
+  - **Settings tab:** Harmonized with warm paper canvas, hairline cards, and segmented tracking-mode control.
+- **Automatic macro lookup in `+ Add Food` (`ask-d357lz`):**
+  - Added `src/lib/wholeFoods.ts` (~38 common whole foods & Norwegian staples with aliases + leading/trailing comma-safe gram parsing like `"100g raw chicken breast"` / `"150,5g oats"`).
+  - Wired instant built-in whole-foods auto-fill, free `Search Database` via Open Food Facts (`searchOpenFoodFacts`), and 1-tap `Auto-fill with AI` (`lookupFoodMacrosWithAI` via `gemini-3.5-flash-lite`) directly inside `FoodAddModal.tsx` with live portion-scaled macro preview.
+- **Verification:** `npx tsc --noEmit`, `npm test` (11 files, 42/42 passing), `npm run build`, and Playwright checks at `375×667` & `390×844` (`v3_ui.py`, `v24_food_card.py`, `v25_multi_plan.py`, `v22_checks.py`) all green with zero horizontal overflow and `16px` inputs.
+
 ## 2026-12-20 — v1 Local Build & Verification
 - Scaffolded Vite + React 19 + TypeScript + Tailwind CSS v4 + Lucide icons PWA at `/home/box/shared/code/fitness-diet-pwa/`.
 - Added iPhone PWA manifest, custom 180/192/512 PNG icons + SVG icon, Apple home-screen meta tags, safe-area padding, and minimal app-shell service worker.

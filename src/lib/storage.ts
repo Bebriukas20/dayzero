@@ -158,6 +158,7 @@ export function validateAppData(raw: unknown): AppData {
                       id: asString(s.id),
                       weightKg: asNonNegNumber(s.weightKg),
                       reps: Math.round(asNonNegNumber(s.reps)),
+                      ...(s.completed === true ? { completed: true } : {}),
                     }))
                     .filter((s) => s.id.length > 0)
                 : [],

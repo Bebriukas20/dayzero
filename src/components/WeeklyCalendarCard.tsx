@@ -1,4 +1,10 @@
-import { planLabel, plannedTileStyle, resolvePlanForDate, templateIdsInPlan } from "../lib/datePlans";
+import {
+  isTrainingPlan,
+  planLabel,
+  plannedTileStyle,
+  resolvePlanForDate,
+  templateIdsInPlan,
+} from "../lib/datePlans";
 import { useState } from "react";
 import {
   ArrowLeftRight,
@@ -8,6 +14,7 @@ import {
   ChevronRight,
   FolderKanban,
   Play,
+  Plus,
   Trash2,
   X,
 } from "lucide-react";
@@ -42,27 +49,40 @@ interface WeeklyCalendarCardProps {
   datePlans?: Record<string, DatePlan[]>;
 }
 
-const TWO_LETTER_DAY: Record<WeekdayKey, string> = {
-  mon: "Mo",
-  tue: "Tu",
-  wed: "We",
-  thu: "Th",
-  fri: "Fr",
-  sat: "Sa",
-  sun: "Su",
+const THREE_LETTER_DAY: Record<WeekdayKey, string> = {
+  mon: "MON",
+  tue: "TUE",
+  wed: "WED",
+  thu: "THU",
+  fri: "FRI",
+  sat: "SAT",
+  sun: "SUN",
 };
 
-// Sogningar-inspired muted-bold calendar fills
-const COLOR_GYM = "#88AB62";      // sage green (logged strength)
-const COLOR_FIGHT = "#DE7E5D";    // warm terracotta (logged fight/cond)
+const COLOR_GYM = "#88AB62";
+const COLOR_FIGHT = "#DE7E5D";
+const COLOR_CARDIO = "#6F9EB8";
 
-function tileBackground(hasGym: boolean, hasFight: boolean): string | undefined {
-  if (hasGym && hasFight) {
-    return `linear-gradient(135deg, ${COLOR_GYM} 50%, ${COLOR_FIGHT} 50%)`;
+function getIsoWeekNumber(dateKey: string): number {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+}
+
+function completedTileBackground(hasGym: boolean, hasFight: boolean, hasCardio: boolean): string | undefined {
+  const colors: string[] = [];
+  if (hasGym) colors.push(COLOR_GYM);
+  if (hasFight) colors.push(COLOR_FIGHT);
+  if (hasCardio) colors.push(COLOR_CARDIO);
+  if (colors.length === 0) return undefined;
+  if (colors.length === 1) return colors[0];
+  if (colors.length === 2) {
+    return `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1]} 50%)`;
   }
-  if (hasGym) return COLOR_GYM;
-  if (hasFight) return COLOR_FIGHT;
-  return undefined;
+  return `linear-gradient(135deg, ${colors[0]} 0% 33.3%, ${colors[1]} 33.3% 66.6%, ${colors[2]} 66.6% 100%)`;
 }
 
 export function WeeklyCalendarCard({
@@ -94,16 +114,29 @@ export function WeeklyCalendarCard({
   const selectedTemplateId = templateIdsInPlan(selResolved.plan)[0] ?? null;
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? null;
 
-  const templateMap = new Map(templates.map((t) => [t.id, t]));
   const strengthDates = new Set(
     workouts.filter((w) => w.exercises.length > 0).map((w) => w.date)
   );
-  const fightCountByDate = new Map<string, number>();
+  const fightNonCardioDates = new Set<string>();
+  const cardioDates = new Set<string>();
   for (const f of fightSessions) {
-    fightCountByDate.set(f.date, (fightCountByDate.get(f.date) ?? 0) + 1);
+    if (f.activity === "cardio") cardioDates.add(f.date);
+    else fightNonCardioDates.add(f.date);
   }
 
+  const weekNum = getIsoWeekNumber(selectedDate);
   const weekRangeLabel = `${formatShortDate(weekDays[0].date)} – ${formatShortDate(weekDays[6].date)}`;
+
+  // Weekly completion pill counts
+  let weekDone = 0;
+  let weekPlanned = 0;
+  for (const d of weekDays) {
+    const logged =
+      strengthDates.has(d.date) || fightNonCardioDates.has(d.date) || cardioDates.has(d.date);
+    const resolved = resolvePlanForDate(d.date, { weeklySchedule: schedule, datePlans });
+    if (logged) weekDone += 1;
+    if (logged || isTrainingPlan(resolved.plan)) weekPlanned += 1;
+  }
 
   const completedSet = new Set(completedPlanExercises.map((n) => n.toLowerCase()));
   const doneCount = selectedTemplate
@@ -121,7 +154,6 @@ export function WeeklyCalendarCard({
     }
     setAssignOpen(false);
     if (date === selectedDate) {
-      // Tap the selected day again to minimise / restore the day plan
       setPanelHidden((h) => !h);
       setPlanOpen(false);
       return;
@@ -132,392 +164,398 @@ export function WeeklyCalendarCard({
   }
 
   return (
-    <section className="w-full max-w-full rounded-2xl border border-[#E2E5E0] bg-white p-3.5 shadow-2xs">
-      {/* Sogningar-style centered header with < > arrows */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onSelectDate(shiftDateKey(selectedDate, -7))}
-          aria-label="Previous week"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#0E1111] active:bg-[#F5F6F4]"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-
-        <div className="min-w-0 text-center">
-          <div className="truncate font-display text-base font-bold tracking-tight text-[#0E1111]">
-            {weekRangeLabel}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onSelectDate(shiftDateKey(selectedDate, 7))}
-          aria-label="Next week"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#0E1111] active:bg-[#F5F6F4]"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Active 2-tap swap banner */}
-      {swapSource && (
-        <div className="mt-2.5 flex items-center justify-between rounded-xl border border-[#E64815] bg-[#FFF1EC] px-3 py-2 text-xs font-medium text-[#9A2D0B]">
-          <span className="min-w-0 truncate">
-            Tap another day to swap with <strong className="uppercase">{swapSource}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setSwapSource(null)}
-            aria-label="Cancel swap"
-            className="ml-2 shrink-0 rounded p-0.5 text-[#E64815]"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Sogningar-style 7-column Mo..Su day tiles */}
-      <div className="mt-3 grid grid-cols-7 gap-1.5">
-        {weekDays.map((day) => (
-          <div
-            key={`hdr-${day.key}`}
-            className="text-center text-[11px] font-medium text-[#5A6260]"
-          >
-            {TWO_LETTER_DAY[day.key]}
-          </div>
-        ))}
-
-        {weekDays.map((day) => {
-          const dayResolved = resolvePlanForDate(day.date, { weeklySchedule: schedule, datePlans });
-          const dayPlan = dayResolved.plan;
-          const firstTplId = templateIdsInPlan(dayPlan)[0];
-          const tpl = firstTplId ? templateMap.get(firstTplId) ?? null : null;
-          const dayLabel = planLabel(dayPlan, templates);
-          const isSelected = day.date === selectedDate;
-          const isToday = day.date === todayKey;
-          const isSwapOrigin = swapSource === day.key;
-          const hasGym = strengthDates.has(day.date);
-          const fightCount = fightCountByDate.get(day.date) ?? 0;
-          const hasFight = fightCount > 0;
-          const bg = tileBackground(hasGym, hasFight);
-          const planned =
-            bg || (dayResolved.source !== "date" && day.date < todayKey) ? null : plannedTileStyle(dayPlan);
-          const dotCount = Math.min(3, (hasGym ? 1 : 0) + fightCount);
-
-          return (
+    <div className="space-y-[11px]">
+      {/* Sogningar Mon–Sun Weekly Calendar Card */}
+      <section className="dz-card w-full max-w-full p-[14px]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1">
             <button
-              key={day.key}
               type="button"
-              onClick={() => handleDayTap(day.key, day.date)}
-              aria-label={`${day.label} ${day.dayNum} ${dayLabel}`}
-              style={bg ? { background: bg } : planned ?? undefined}
-              className={`relative flex aspect-square w-full flex-col justify-between rounded-xl border p-1.5 text-left transition-all ${
-                bg
-                  ? "border-transparent text-[#0E1111]"
-                  : planned
-                    ? "border-dashed text-[#0E1111]"
-                    : "border-[#E2E5E0] bg-white text-[#0E1111]"
-              } ${
-                isSwapOrigin
-                  ? "ring-2 ring-[#E64815] ring-offset-1"
-                  : isSelected
-                    ? "ring-2 ring-[#111414]"
-                    : ""
-              }`}
+              onClick={() => onSelectDate(shiftDateKey(selectedDate, -7))}
+              aria-label="Previous week"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#555A58] active:bg-[#EFEDE7]"
             >
-              <div className="flex flex-col items-start">
-                <span className="font-mono-num text-[12px] leading-none font-bold">
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span className="truncate font-mono-num text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+              Week {weekNum} · {weekRangeLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectDate(shiftDateKey(selectedDate, 7))}
+              aria-label="Next week"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#555A58] active:bg-[#EFEDE7]"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <span className="shrink-0 rounded-full bg-[rgba(136,171,98,0.16)] px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-[#46612B]">
+            {weekDone} / {Math.max(weekDone, weekPlanned)} Done
+          </span>
+        </div>
+
+        {/* Active 2-tap swap banner */}
+        {swapSource && (
+          <div className="mt-2.5 flex items-center justify-between rounded-xl border border-[#E85D26] bg-[rgba(232,93,38,0.08)] px-3 py-2 text-xs font-medium text-[#9A3412]">
+            <span className="min-w-0 truncate">
+              Tap another day to swap with <strong className="uppercase">{swapSource}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSwapSource(null)}
+              aria-label="Cancel swap"
+              className="ml-2 shrink-0 rounded p-0.5 text-[#E85D26]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* 7-column Mon–Sun Square Tiles */}
+        <div className="mt-2.5 grid grid-cols-7 gap-[6px]">
+          {weekDays.map((day) => {
+            const isSelected = day.date === selectedDate;
+            return (
+              <div
+                key={`hdr-${day.key}`}
+                className={`text-center text-[10px] font-semibold tracking-[0.04em] ${
+                  isSelected ? "text-[#111414]" : "text-[#8A8F8D]"
+                }`}
+              >
+                {THREE_LETTER_DAY[day.key]}
+              </div>
+            );
+          })}
+
+          {weekDays.map((day) => {
+            const dayResolved = resolvePlanForDate(day.date, { weeklySchedule: schedule, datePlans });
+            const dayPlan = dayResolved.plan;
+            const dayLabel = planLabel(dayPlan, templates);
+            const isSelected = day.date === selectedDate;
+            const isToday = day.date === todayKey;
+            const isSwapOrigin = swapSource === day.key;
+
+            const hasGym = strengthDates.has(day.date);
+            const hasFight = fightNonCardioDates.has(day.date);
+            const hasCardio = cardioDates.has(day.date);
+            const bg = completedTileBackground(hasGym, hasFight, hasCardio);
+            const isMultiCompleted = bg?.startsWith("linear-gradient");
+            const planned =
+              bg || (dayResolved.source !== "date" && day.date < todayKey)
+                ? null
+                : plannedTileStyle(dayPlan);
+
+            return (
+              <button
+                key={day.key}
+                type="button"
+                onClick={() => handleDayTap(day.key, day.date)}
+                aria-label={`${day.label} ${day.dayNum} ${dayLabel}`}
+                style={
+                  bg
+                    ? { background: bg }
+                    : planned
+                      ? { background: planned.background, borderColor: planned.borderColor }
+                      : undefined
+                }
+                className={`relative flex aspect-square w-full items-center justify-center rounded-[9px] transition-all ${
+                  bg
+                    ? "text-white"
+                    : planned
+                      ? "border-[1.5px] border-dashed text-[#111414]"
+                      : "border border-[rgba(17,20,20,0.06)] bg-[#EFEDE7] text-[#555A58]"
+                } ${
+                  isSwapOrigin
+                    ? "dz-swap-ring"
+                    : isSelected
+                      ? "dz-selected-ring"
+                      : ""
+                }`}
+              >
+                <span
+                  className="font-mono-num text-[13px] leading-none font-semibold"
+                  style={isMultiCompleted ? { textShadow: "0 1px 2px rgba(0,0,0,0.22)" } : undefined}
+                >
                   {day.dayNum}
                 </span>
-                {isToday && <span className="mt-1 block h-[2px] w-3 rounded-full bg-[#111414]" />}
-              </div>
-
-              <div className="flex items-center justify-end gap-0.5">
-                {dotCount > 0 ? (
-                  Array.from({ length: dotCount }).map((_, idx) => (
-                    <span key={idx} className="h-1 w-1 rounded-full bg-[#111414]/75" />
-                  ))
-                ) : tpl ? (
-                  <span className="h-1 w-1 rounded-full bg-[#111414]/45" />
-                ) : null}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Compact Sogningar-style Legend + Workouts Button */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEFED] pt-2.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5A6260]">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[4px]" style={{ background: COLOR_GYM }} />
-            Gym
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[4px]" style={{ background: COLOR_FIGHT }} />
-            Fight
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[4px] border border-dashed border-[#88AB62] bg-[#88AB6233]" />
-            Planned
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[4px] border border-[#D4D9D3] bg-white" />
-            Off
-          </span>
+                {isToday && (
+                  <span
+                    className={`absolute bottom-[3px] left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full ${
+                      bg ? "bg-white" : "bg-[#111414]"
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenTemplates}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E5E0] bg-[#F5F6F4] px-2.5 py-1 text-[11px] font-semibold text-[#0E1111] active:bg-[#EAEDE9]"
-        >
-          <FolderKanban className="h-3.5 w-3.5 text-[#E64815]" />
-          Workouts ({templates.length})
-        </button>
-      </div>
+        {/* Compact Legend + Workouts Button */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(17,20,20,0.085)] pt-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#555A58]">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COLOR_GYM }} />
+              Gym
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COLOR_FIGHT }} />
+              Fight
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COLOR_CARDIO }} />
+              Cardio
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[3px] border border-dashed border-[#88AB62] bg-[rgba(136,171,98,0.16)]" />
+              Planned
+            </span>
+          </div>
 
-      {/* Selected Day Accordion Plan Card */}
+          <button
+            type="button"
+            onClick={onOpenTemplates}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[rgba(17,20,20,0.14)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111414] active:bg-[#EFEDE7]"
+          >
+            <FolderKanban className="h-3.5 w-3.5 text-[#E85D26]" />
+            Workouts ({templates.length})
+          </button>
+        </div>
+      </section>
+
+      {/* Collapsible Accordion Day Plan Card */}
       {!panelHidden && (
-      <div data-testid="day-plan" className="mt-3 overflow-hidden rounded-xl border border-[#E2E5E0] bg-[#F9FAF8]">
-        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-          {selectedTemplate ? (
-            <button
-              type="button"
-              onClick={() => setPlanOpen((o) => !o)}
-              aria-expanded={planOpen}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
-            >
+        <section data-testid="day-plan" className="dz-card overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+            {selectedTemplate ? (
+              <button
+                type="button"
+                onClick={() => setPlanOpen((o) => !o)}
+                aria-expanded={planOpen}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              >
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[#555A58] transition-transform ${
+                    planOpen ? "rotate-0" : "-rotate-90"
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate font-display text-[15px] font-bold tracking-tight text-[#111414]">
+                      {selectedTemplate.name}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono-num text-[11px] font-semibold ${
+                        doneCount === selectedTemplate.exercises.length &&
+                        selectedTemplate.exercises.length > 0
+                          ? "bg-[rgba(136,171,98,0.16)] text-[#46612B]"
+                          : "bg-[#EFEDE7] text-[#555A58]"
+                      }`}
+                    >
+                      {doneCount}/{selectedTemplate.exercises.length}
+                    </span>
+                    {selResolved.source === "date" && (
+                      <span className="rounded-full bg-[#111414] px-2 py-0.5 text-[10px] font-semibold text-white">
+                        This date
+                      </span>
+                    )}
+                  </div>
+                  {selResolved.plan.length > 1 && (
+                    <div className="mt-0.5 truncate text-[11px] font-medium text-[#8A8F8D]">
+                      {planLabel(selResolved.plan, templates)}
+                    </div>
+                  )}
+                </div>
+              </button>
+            ) : (
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
                     {weekDays.find((d) => d.key === selectedWd)?.label} Plan
                   </span>
                   {selResolved.source === "date" && (
-                    <span className="rounded-md bg-[#111414] px-1.5 py-px text-[10px] font-semibold text-white">
+                    <span className="rounded-full bg-[#111414] px-2 py-0.5 text-[10px] font-semibold text-white">
                       This date
                     </span>
                   )}
-                  <span
-                    className={`rounded-md px-1.5 py-px font-mono-num text-[10px] font-bold ${
-                      doneCount === selectedTemplate.exercises.length && selectedTemplate.exercises.length > 0
-                        ? "bg-[#E6F4EF] text-[#0E7C5B]"
-                        : "bg-[#ECEFF2] text-[#2F3A45]"
-                    }`}
-                  >
-                    {doneCount}/{selectedTemplate.exercises.length} done
-                  </span>
                 </div>
-                <div className="truncate font-display text-base font-bold text-[#0E1111]">
-                  {selectedTemplate.name}
+                <div className="truncate font-display text-[15px] font-bold text-[#555A58]">
+                  {planLabel(selResolved.plan, templates)}
                 </div>
-                {selResolved.plan.length > 1 && (
-                  <div className="truncate text-[11px] font-medium text-[#5A6260]">
-                    {planLabel(selResolved.plan, templates)}
-                  </div>
-                )}
               </div>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[#5A6260] transition-transform ${
-                  planOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-          ) : (
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                {weekDays.find((d) => d.key === selectedWd)?.label} Plan
-              </div>
-              <div className="truncate font-display text-base font-bold text-[#5A6260]">
-                {planLabel(selResolved.plan, templates)}
-              </div>
+            )}
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSwapSource(null);
+                  setAssignOpen((o) => !o);
+                }}
+                className="rounded-[8px] border border-[rgba(17,20,20,0.14)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111414] active:bg-[#EFEDE7]"
+              >
+                {assignOpen ? "Done" : "Assign"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAssignOpen(false);
+                  setSwapSource(selectedWd);
+                }}
+                className="inline-flex items-center gap-1 rounded-[8px] border border-[rgba(17,20,20,0.14)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111414] active:bg-[#EFEDE7]"
+              >
+                <ArrowLeftRight className="h-3 w-3 text-[#E85D26]" />
+                Swap
+              </button>
             </div>
-          )}
-
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setSwapSource(null);
-                setAssignOpen((o) => !o);
-              }}
-              className="rounded-lg border border-[#D4D9D3] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0E1111] active:bg-[#F5F6F4]"
-            >
-              {assignOpen ? "Done" : "Assign"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAssignOpen(false);
-                setSwapSource(selectedWd);
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#D4D9D3] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#0E1111] active:bg-[#F5F6F4]"
-            >
-              <ArrowLeftRight className="h-3 w-3 text-[#E64815]" />
-              Swap
-            </button>
           </div>
-        </div>
 
-        {/* Expanded Accordion Checklist */}
-        {selectedTemplate && planOpen && !assignOpen && (
-          <div className="border-t border-[#E2E5E0] bg-white">
-            <div className="divide-y divide-[#ECEFED]">
-              {selectedTemplate.exercises.map((ex) => {
-                const isDone = completedSet.has(ex.name.toLowerCase());
-                const group = getMuscleGroupForExercise(ex.name);
-                return (
-                  <div key={ex.id} className="flex items-center gap-2.5 px-3 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePlanExercise(ex.name)}
-                      aria-label={`Mark ${ex.name} ${isDone ? "not done" : "done"}`}
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                        isDone
-                          ? "border-[#0E7C5B] bg-[#0E7C5B] text-white"
-                          : "border-[#C5CCC7] bg-white text-transparent"
-                      }`}
-                    >
-                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onTogglePlanExercise(ex.name)}
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                    >
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                          isDone ? "bg-[#E6F4EF] text-[#0E7C5B]" : "bg-[#F5F6F4] text-[#2F3A45]"
-                        }`}
-                      >
-                        <MuscleIcon group={group} className="h-4 w-4" />
+          {/* Expanded Accordion Checklist */}
+          {selectedTemplate && planOpen && !assignOpen && (
+            <div className="border-t border-[rgba(17,20,20,0.085)] bg-white">
+              <div className="divide-y divide-[rgba(17,20,20,0.085)]">
+                {selectedTemplate.exercises.map((ex) => {
+                  const isDone = completedSet.has(ex.name.toLowerCase());
+                  const group = getMuscleGroupForExercise(ex.name);
+                  const targetSpec =
+                    ex.targetSets || ex.targetReps
+                      ? `${ex.targetSets ?? 3} × ${ex.targetReps ?? "8-12"}`
+                      : null;
+                  return (
+                    <div key={ex.id} className="flex items-center gap-2.5 px-3.5 py-2.5">
+                      <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[rgba(17,20,20,0.085)] bg-[#F5F3EE] text-[#555A58]">
+                        <MuscleIcon group={group} className="h-3.5 w-3.5" />
                       </span>
-                      <div className="min-w-0 flex-1">
+
+                      <button
+                        type="button"
+                        onClick={() => onTogglePlanExercise(ex.name)}
+                        className="min-w-0 flex-1 text-left"
+                      >
                         <div
-                          className={`truncate text-sm font-semibold ${
-                            isDone ? "text-[#7D8582] line-through" : "text-[#0E1111]"
+                          className={`truncate text-[13.5px] leading-snug font-semibold ${
+                            isDone ? "text-[#8A8F8D] line-through" : "text-[#111414]"
                           }`}
                         >
                           {ex.name}
                         </div>
-                        {(ex.targetSets || ex.targetReps) && (
-                          <div className="font-mono-num text-[11px] text-[#5A6260]">
-                            {ex.targetSets ? `${ex.targetSets} sets` : ""}
-                            {ex.targetSets && ex.targetReps ? " × " : ""}
-                            {ex.targetReps ? `${ex.targetReps} reps` : ""}
-                          </div>
-                        )}
-                      </div>
-                    </button>
+                        <div className="mt-0.5 truncate font-mono-num text-[11px] text-[#8A8F8D]">
+                          {group}
+                          {targetSpec ? ` · ${targetSpec}` : ""}
+                        </div>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onQuickLogExercise(ex.name)}
-                      className="shrink-0 rounded-lg border border-[#E2E5E0] bg-[#F5F6F4] px-2 py-1 text-[11px] font-semibold text-[#0E1111] active:bg-[#111414] active:text-white"
-                    >
-                      Log
-                    </button>
-                  </div>
-                );
-              })}
+                      <button
+                        type="button"
+                        onClick={() => onQuickLogExercise(ex.name)}
+                        aria-label={`Log ${ex.name}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] text-[#555A58] active:bg-[#EFEDE7]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onTogglePlanExercise(ex.name)}
+                        aria-label={`Mark ${ex.name} ${isDone ? "not done" : "done"}`}
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors ${
+                          isDone
+                            ? "bg-[#88AB62] text-white"
+                            : "border-[1.5px] border-[rgba(17,20,20,0.2)] bg-white text-transparent"
+                        }`}
+                      >
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="border-t border-[rgba(17,20,20,0.085)] bg-[#FAF9F6] px-3.5 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => onStartTemplate(selectedTemplate)}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#111414] py-2 text-xs font-semibold text-white active:bg-[#262B2B]"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Start {selectedTemplate.name}
+                </button>
+              </div>
             </div>
+          )}
 
-            <div className="border-t border-[#ECEFED] p-2.5">
-              <button
-                type="button"
-                onClick={() => onStartTemplate(selectedTemplate)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E64815] px-3 py-2.5 text-xs font-semibold text-white active:bg-[#CC3E10]"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Load All into Workout Log ({selectedTemplate.exercises.length} lifts)
-              </button>
+          {/* Inline Assign Saved Workout Drawer */}
+          {assignOpen && (
+            <div className="space-y-2.5 border-t border-[rgba(17,20,20,0.085)] bg-[#FAF9F6] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+                  Assign {weekDays.find((d) => d.key === selectedWd)?.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAssignDay(selectedWd, null);
+                    setAssignOpen(false);
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    selectedTemplateId === null
+                      ? "bg-[#111414] text-white"
+                      : "border border-[rgba(17,20,20,0.14)] bg-white text-[#555A58]"
+                  }`}
+                >
+                  Off Day
+                </button>
+              </div>
+
+              {templates.length > 0 && (
+                <ul className="divide-y divide-[rgba(17,20,20,0.085)] overflow-hidden rounded-xl border border-[rgba(17,20,20,0.085)] bg-white">
+                  {templates.map((tpl) => (
+                    <li key={tpl.id} className="flex min-w-0 items-center gap-3 px-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onAssignDay(selectedWd, tpl.id);
+                          setAssignOpen(false);
+                        }}
+                        className={`min-w-0 flex-1 truncate rounded-md px-2.5 py-2 text-left text-sm font-semibold ${
+                          selectedTemplateId === tpl.id ? "text-[#E85D26]" : "text-[#111414]"
+                        }`}
+                      >
+                        {tpl.name}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${tpl.name}`}
+                        onClick={() => {
+                          if (window.confirm(`Delete "${tpl.name}"? Days using it become off days.`)) {
+                            onDeleteTemplate(tpl.id);
+                          }
+                        }}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#9A3412] active:bg-[rgba(232,93,38,0.1)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {templates.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssignOpen(false);
+                    onOpenTemplates();
+                  }}
+                  className="text-xs font-semibold text-[#E85D26] underline"
+                >
+                  Create your first saved workout →
+                </button>
+              )}
             </div>
-          </div>
-        )}
-
-        {/* Compact Start button when collapsed so 1-tap start is still right there */}
-        {selectedTemplate && !planOpen && !assignOpen && (
-          <div className="border-t border-[#E2E5E0] px-3 py-2">
-            <button
-              type="button"
-              onClick={() => onStartTemplate(selectedTemplate)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E64815] px-3 py-2 text-xs font-semibold text-white active:bg-[#CC3E10]"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              Start {selectedTemplate.name}
-            </button>
-          </div>
-        )}
-
-        {/* Inline Day Assignment Picker */}
-        {assignOpen && (
-          <div className="space-y-2 border-t border-[#E2E5E0] bg-white p-3">
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onAssignDay(selectedWd, null);
-                  setAssignOpen(false);
-                }}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                  selectedTemplateId === null
-                    ? "bg-[#111414] text-white"
-                    : "border border-[#D4D9D3] bg-[#F5F6F4] text-[#0E1111]"
-                }`}
-              >
-                Off Day
-              </button>
-            </div>
-            {templates.length > 0 && (
-              <ul className="divide-y divide-[#ECEFED] rounded-lg border border-[#E2E5E0]">
-                {templates.map((tpl) => (
-                  <li key={tpl.id} className="flex min-w-0 items-center gap-3 pl-1 pr-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAssignDay(selectedWd, tpl.id);
-                        setAssignOpen(false);
-                      }}
-                      className={`min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm font-semibold ${
-                        selectedTemplateId === tpl.id ? "text-[#E64815]" : "text-[#0E1111]"
-                      }`}
-                    >
-                      {tpl.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${tpl.name}`}
-                      onClick={() => {
-                        if (window.confirm(`Delete "${tpl.name}"? Days using it become off days.`)) {
-                          onDeleteTemplate(tpl.id);
-                        }
-                      }}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#9A2D0B] active:bg-[#FFF1EC]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {templates.length === 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAssignOpen(false);
-                  onOpenTemplates();
-                }}
-                className="text-xs font-semibold text-[#E64815] underline"
-              >
-                Create your first saved workout →
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+          )}
+        </section>
       )}
-    </section>
+    </div>
   );
 }

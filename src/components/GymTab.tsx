@@ -1,14 +1,11 @@
 import type { DatePlan } from "../types";
 import { useMemo, useState } from "react";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
-  Dumbbell,
-  Flame,
-  History,
   Plus,
   Trash2,
-  TrendingUp,
   Trophy,
   X,
 } from "lucide-react";
@@ -33,8 +30,6 @@ import { WeeklyCalendarCard } from "./WeeklyCalendarCard";
 import { WorkoutTemplatesModal } from "./WorkoutTemplatesModal";
 import { FightLogView } from "./FightLogView";
 import { ExercisePickerPanel } from "./ExercisePickerPanel";
-import { MuscleIcon } from "./MuscleIcon";
-import { getMuscleGroupForExercise } from "../lib/exercises";
 
 interface GymTabProps {
   selectedDate: string;
@@ -212,13 +207,34 @@ export function GymTab({
     onUpsertWorkout(updated);
   }
 
+  function toggleSetCompleted(exerciseId: string, setId: string) {
+    if (!currentSession) return;
+    const updated: WorkoutSession = {
+      ...currentSession,
+      exercises: currentSession.exercises.map((ex) => {
+        if (ex.id !== exerciseId) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s) =>
+            s.id === setId ? { ...s, completed: !s.completed } : s
+          ),
+        };
+      }),
+      updatedAt: new Date().toISOString(),
+    };
+    onUpsertWorkout(updated);
+  }
+
   function deleteSet(exerciseId: string, setId: string) {
     if (!currentSession) return;
     const updated: WorkoutSession = {
       ...currentSession,
-      exercises: currentSession.exercises.map((ex) =>
-        ex.id === exerciseId ? { ...ex, sets: ex.sets.filter((s) => s.id !== setId) } : ex
-      ),
+      exercises: currentSession.exercises
+        .map((ex) => {
+          if (ex.id !== exerciseId) return ex;
+          return { ...ex, sets: ex.sets.filter((s) => s.id !== setId) };
+        })
+        .filter((ex) => ex.sets.length > 0),
       updatedAt: new Date().toISOString(),
     };
     onUpsertWorkout(updated);
@@ -226,71 +242,44 @@ export function GymTab({
 
   function deleteExercise(exerciseId: string) {
     if (!currentSession) return;
-    const updated: WorkoutSession = {
+    onUpsertWorkout({
       ...currentSession,
       exercises: currentSession.exercises.filter((ex) => ex.id !== exerciseId),
       updatedAt: new Date().toISOString(),
-    };
-    onUpsertWorkout(updated);
+    });
   }
 
-  const totalSetsToday = useMemo(
-    () =>
-      currentSession
-        ? currentSession.exercises.reduce(
-            (acc, ex) => acc + ex.sets.filter((s) => s.weightKg > 0 && s.reps > 0).length,
-            0
-          )
-        : 0,
-    [currentSession]
-  );
-
-  const totalVolumeToday = useMemo(
-    () =>
-      currentSession
-        ? Math.round(
-            currentSession.exercises.reduce(
-              (acc, ex) =>
-                acc +
-                ex.sets.reduce(
-                  (sAcc, s) => sAcc + (s.weightKg > 0 && s.reps > 0 ? s.weightKg * s.reps : 0),
-                  0
-                ),
-              0
-            )
-          )
-        : 0,
-    [currentSession]
-  );
-
   return (
-    <div className="space-y-4">
-      {/* Header + Date Switcher */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#5A6260]">
-            Gym &amp; Fight Log
+    <div className="space-y-[11px]">
+      {/* Compact Header + Segmented Date Stepper */}
+      <header className="flex items-end justify-between gap-2 pb-1">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <img src="./icons/icon.svg" alt="" className="h-6 w-6 rounded-[6px]" />
+            <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[#555A58]">
+              DAYZERO
+            </span>
           </div>
-          <h1 className="font-display text-xl font-extrabold tracking-tight text-[#0E1111]">
+          <h1 className="mt-1 truncate font-display text-[23px] leading-tight font-bold tracking-[-0.02em] text-[#111414]">
             {view === "progress" ? "PRs & Progression" : formatDayHeading(selectedDate, todayKey)}
           </h1>
         </div>
 
         {view !== "progress" && (
-          <div className="flex items-center gap-1 rounded-xl border border-[#E2E5E0] bg-white p-1">
+          <div className="flex shrink-0 items-center divide-x divide-[rgba(17,20,20,0.085)] overflow-hidden rounded-[10px] border border-[rgba(17,20,20,0.085)] bg-white">
             <button
               type="button"
               onClick={() => onChangeDate(shiftDateKey(selectedDate, -1))}
               aria-label="Previous day"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#0E1111] active:bg-[#F5F6F4]"
+              className="flex h-8 w-8 items-center justify-center text-[#111414] active:bg-[#EFEDE7]"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.9} />
             </button>
             {selectedDate !== todayKey && (
               <button
                 type="button"
                 onClick={() => onChangeDate(todayKey)}
-                className="rounded-lg px-2 py-1 text-xs font-semibold text-[#E64815]"
+                className="h-8 px-2.5 text-[11px] font-semibold text-[#E85D26] active:bg-[#EFEDE7]"
               >
                 Today
               </button>
@@ -299,15 +288,15 @@ export function GymTab({
               type="button"
               onClick={() => onChangeDate(shiftDateKey(selectedDate, 1))}
               aria-label="Next day"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#0E1111] active:bg-[#F5F6F4]"
+              className="flex h-8 w-8 items-center justify-center text-[#111414] active:bg-[#EFEDE7]"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
             </button>
           </div>
         )}
-      </div>
+      </header>
 
-      {/* Weekly Mon–Sun Calendar Planner (always right at top on Workout & Fight views) */}
+      {/* Weekly Mon–Sun Calendar + Collapsible Accordion Day Plan */}
       {view !== "progress" && (
         <WeeklyCalendarCard
           selectedDate={selectedDate}
@@ -331,200 +320,200 @@ export function GymTab({
         />
       )}
 
-      {/* 3-Way Mode Switch */}
-      <div className="grid grid-cols-3 rounded-xl border border-[#E2E5E0] bg-white p-1">
-        <button
-          type="button"
-          onClick={() => setView("log")}
-          className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
-            view === "log" ? "bg-[#111414] text-white" : "text-[#5A6260]"
-          }`}
-        >
-          <Dumbbell className="h-3.5 w-3.5" />
-          Workout
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("fight")}
-          className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
-            view === "fight" ? "bg-[#111414] text-white" : "text-[#5A6260]"
-          }`}
-        >
-          <Flame className="h-3.5 w-3.5" />
-          Fight &amp; Cond.
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("progress")}
-          className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
-            view === "progress" ? "bg-[#111414] text-white" : "text-[#5A6260]"
-          }`}
-        >
-          <TrendingUp className="h-3.5 w-3.5" />
-          PRs
-        </button>
+      {/* Segmented Control: Workout | Fight & Cond. | PRs */}
+      <div className="grid grid-cols-3 rounded-[11px] bg-[#E9E6DF] p-[3px]">
+        {(
+          [
+            { id: "log" as const, label: "Workout" },
+            { id: "fight" as const, label: "Fight & Cond." },
+            { id: "progress" as const, label: "PRs" },
+          ] as const
+        ).map((seg) => {
+          const active = view === seg.id;
+          return (
+            <button
+              key={seg.id}
+              type="button"
+              onClick={() => setView(seg.id)}
+              className={`rounded-[8px] py-2 text-[12px] transition-all ${
+                active
+                  ? "bg-white font-semibold text-[#111414] shadow-[0_1px_2px_rgba(17,20,20,0.06)]"
+                  : "font-medium text-[#555A58]"
+              }`}
+            >
+              {seg.label}
+            </button>
+          );
+        })}
       </div>
 
       {view === "log" ? (
         <>
-
-          {/* Session Summary Strip */}
-          {currentSession && currentSession.exercises.length > 0 && (
-            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#E2E5E0] bg-white p-3">
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                  Exercises
-                </div>
-                <div className="font-display text-xl font-extrabold text-[#0E1111] tabular-nums">
-                  {currentSession.exercises.length}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                  Working Sets
-                </div>
-                <div className="font-display text-xl font-extrabold text-[#0E1111] tabular-nums">
-                  {totalSetsToday}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                  Volume
-                </div>
-                <div className="font-display text-xl font-extrabold text-[#0E1111] tabular-nums">
-                  {totalVolumeToday.toLocaleString()}
-                  <span className="ml-0.5 font-mono-num text-[11px] font-normal text-[#5A6260]">
-                    kg
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Exercise Cards */}
+          {/* Hevy-Grade Exercise Log Cards */}
           {!currentSession || currentSession.exercises.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D4D9D3] bg-white/70 px-4 py-7 text-center">
-              <div className="text-sm font-semibold text-[#0E1111]">No lifts logged for this day</div>
-              <p className="mt-1 text-xs text-[#5A6260]">
+            <div className="rounded-[16px] border border-dashed border-[rgba(17,20,20,0.14)] bg-white/70 px-4 py-7 text-center">
+              <div className="text-sm font-semibold text-[#111414]">No lifts logged for this day</div>
+              <p className="mt-1 text-xs text-[#8A8F8D]">
                 Start your scheduled workout above or add an exercise below.
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-[11px]">
               {currentSession.exercises.map((ex) => {
                 const prev = getPreviousExerciseSession(workouts, ex.name, selectedDate);
+                const best1RM = ex.sets.reduce(
+                  (best, s) => Math.max(best, estimate1RM(s.weightKg, s.reps)),
+                  0
+                );
+                const firstIncompleteIdx = ex.sets.findIndex((s) => !s.completed);
+
                 return (
-                  <div
-                    key={ex.id}
-                    className="overflow-hidden rounded-2xl border border-[#E2E5E0] bg-white"
-                  >
-                    <div className="flex items-center justify-between border-b border-[#E2E5E0] px-3.5 py-3">
+                  <section key={ex.id} className="dz-card p-[14px]">
+                    {/* Exercise Title + 1RM Pill + Remove */}
+                    <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setSelectedProgressExercise(ex.name);
                           setView("progress");
                         }}
-                        className="flex items-center gap-2 text-left"
+                        className="min-w-0 flex-1 text-left"
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F5F6F4] text-[#2F3A45]">
-                          <MuscleIcon group={getMuscleGroupForExercise(ex.name)} className="h-4 w-4" />
-                        </span>
-                        <span className="truncate font-display text-base font-bold tracking-tight text-[#0E1111]">
+                        <h2 className="truncate font-display text-[17px] leading-snug font-bold tracking-tight text-[#111414]">
                           {ex.name}
-                        </span>
-                        <TrendingUp className="h-3.5 w-3.5 text-[#E64815]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteExercise(ex.id)}
-                        aria-label={`Remove ${ex.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6260] active:bg-[#FEF2F2] active:text-[#C81E1E]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    {/* Previous Session Reference */}
-                    <div className="flex items-start gap-2 border-b border-[#E2E5E0] bg-[#F5F6F4] px-3.5 py-2 text-xs">
-                      <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5A6260]" />
-                      {prev ? (
-                        <div className="font-mono-num text-[11px] leading-relaxed text-[#0E1111]">
-                          <span className="font-semibold text-[#5A6260]">
-                            Last ({formatShortDate(prev.date)}):{" "}
-                          </span>
-                          {prev.sets.map((s) => `${s.weightKg}kg×${s.reps}`).join(" · ")}
+                        </h2>
+                        <div className="mt-0.5 truncate font-mono-num text-[11px] text-[#8A8F8D]">
+                          {prev
+                            ? `Prev: ${prev.sets.map((s) => `${s.weightKg} × ${s.reps}`).join(" · ")}`
+                            : "First logged session"}
                         </div>
-                      ) : (
-                        <span className="text-[11px] text-[#5A6260]">
-                          First logged session for this lift
-                        </span>
-                      )}
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {best1RM > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedProgressExercise(ex.name);
+                              setView("progress");
+                            }}
+                            className="rounded-md bg-[rgba(232,93,38,0.10)] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#C2410C]"
+                          >
+                            1RM {best1RM} kg
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => deleteExercise(ex.id)}
+                          aria-label={`Remove ${ex.name}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-[#8A8F8D] active:bg-[#FEF2F2] active:text-[#C2410C]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Sets Table */}
-                    <div className="p-3">
-                      <div className="mb-1.5 grid grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_48px_28px] items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                        <span>Set</span>
-                        <span>Weight (kg)</span>
-                        <span>Reps</span>
-                        <span className="text-right">1RM</span>
-                        <span />
+                    {/* 5-Column Hevy-Grade Tabular Set Grid */}
+                    <div className="mt-3">
+                      <div className="mb-1.5 grid grid-cols-[28px_minmax(0,1fr)_64px_56px_32px] items-center gap-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+                        <span className="text-center">Set</span>
+                        <span>Previous</span>
+                        <span className="text-center">Kg</span>
+                        <span className="text-center">Reps</span>
+                        <span className="text-center">✓</span>
                       </div>
 
                       <div className="space-y-1.5">
                         {ex.sets.map((s, idx) => {
-                          const e1rm = estimate1RM(s.weightKg, s.reps);
+                          const isDone = Boolean(s.completed);
+                          const isActiveRow = !isDone && idx === firstIncompleteIdx;
+                          const prevSet = prev?.sets[idx];
+
                           return (
                             <div
                               key={s.id}
-                              className="grid grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_48px_28px] items-center gap-2"
+                              data-testid="set-row"
+                              data-completed={isDone ? "true" : "false"}
+                              className={`grid grid-cols-[28px_minmax(0,1fr)_64px_56px_32px] items-center gap-1.5 rounded-[10px] px-1.5 py-1.5 transition-colors ${
+                                isDone ? "bg-[rgba(136,171,98,0.11)]" : "bg-[#F5F3EE]"
+                              }`}
                             >
-                              <span className="text-center font-mono-num text-xs font-semibold text-[#5A6260]">
+                              <span className="text-center font-mono-num text-[12px] font-bold text-[#111414]">
                                 {idx + 1}
                               </span>
+
+                              <span className="truncate font-mono-num text-[12px] text-[#8A8F8D]">
+                                {prevSet ? `${prevSet.weightKg} × ${prevSet.reps}` : "—"}
+                              </span>
+
                               <input
                                 type="text"
                                 inputMode="decimal"
                                 defaultValue={s.weightKg || ""}
                                 placeholder="0"
+                                aria-label={`Set ${idx + 1} weight kg`}
                                 onChange={(e) => updateSet(ex.id, s.id, "weightKg", e.target.value)}
-                                className="w-full rounded-lg border border-[#D4D9D3] bg-[#F9FAF8] px-2.5 py-2 font-mono-num text-sm font-semibold text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"
+                                className={`w-full rounded-[8px] border bg-white px-1 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:outline-none ${
+                                  isActiveRow
+                                    ? "border-[#111414]"
+                                    : "border-[rgba(17,20,20,0.10)]"
+                                }`}
                               />
+
                               <input
                                 type="text"
                                 inputMode="decimal"
                                 defaultValue={s.reps || ""}
                                 placeholder="0"
+                                aria-label={`Set ${idx + 1} reps`}
                                 onChange={(e) => updateSet(ex.id, s.id, "reps", e.target.value)}
-                                className="w-full rounded-lg border border-[#D4D9D3] bg-[#F9FAF8] px-2.5 py-2 font-mono-num text-sm font-semibold text-[#0E1111] focus:border-[#E64815] focus:bg-white focus:outline-none"
+                                className={`w-full rounded-[8px] border bg-white px-1 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:outline-none ${
+                                  isActiveRow
+                                    ? "border-[#111414]"
+                                    : "border-[rgba(17,20,20,0.10)]"
+                                }`}
                               />
-                              <span className="text-right font-mono-num text-[11px] font-medium text-[#5A6260]">
-                                {e1rm > 0 ? `${e1rm}` : "—"}
-                              </span>
+
                               <button
                                 type="button"
-                                onClick={() => deleteSet(ex.id, s.id)}
-                                aria-label="Delete set"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#7D8582] active:text-[#C81E1E]"
+                                onClick={() => toggleSetCompleted(ex.id, s.id)}
+                                aria-label={`Toggle set ${idx + 1} completed`}
+                                aria-pressed={isDone}
+                                className={`flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors ${
+                                  isDone
+                                    ? "bg-[#88AB62] text-white"
+                                    : "border border-[rgba(17,20,20,0.14)] bg-white text-[#8A8F8D] active:bg-[#EFEDE7]"
+                                }`}
                               >
-                                <X className="h-3.5 w-3.5" />
+                                <Check className="h-4 w-4" strokeWidth={2.6} />
                               </button>
                             </div>
                           );
                         })}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => addSet(ex.id)}
-                        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#D4D9D3] bg-[#F5F6F4] py-2 text-xs font-semibold text-[#0E1111] active:bg-[#EAEDE9]"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add Set
-                      </button>
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => addSet(ex.id)}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] py-2.5 text-[12px] font-semibold text-[#111414] active:bg-[#EFEDE7]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Add Set
+                        </button>
+                        {ex.sets.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => deleteSet(ex.id, ex.sets[ex.sets.length - 1].id)}
+                            aria-label="Remove last set"
+                            className="flex h-[38px] items-center justify-center rounded-[10px] border border-[rgba(17,20,20,0.12)] bg-white px-3 text-[11px] font-semibold text-[#8A8F8D] active:text-[#C2410C]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </section>
                 );
               })}
             </div>
@@ -534,7 +523,7 @@ export function GymTab({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E64815] px-4 py-3.5 text-sm font-semibold text-white active:bg-[#CC3E10]"
+            className="flex w-full items-center justify-center gap-2 rounded-[13px] bg-[#E85D26] px-4 py-3 text-sm font-semibold text-white active:bg-[#D14F1C]"
           >
             <Plus className="h-4 w-4" />
             Add Exercise
@@ -549,12 +538,12 @@ export function GymTab({
         />
       ) : (
         /* Progress & PRs View */
-        <div className="space-y-4">
+        <div className="space-y-[11px]">
           {loggedNames.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D4D9D3] bg-white px-4 py-10 text-center">
-              <div className="text-sm font-semibold text-[#0E1111]">No workout history yet</div>
-              <p className="mt-1 text-xs text-[#5A6260]">
-                Log your first exercise in Workout Log to see PRs and progression charts.
+            <div className="rounded-[16px] border border-dashed border-[rgba(17,20,20,0.14)] bg-white px-4 py-10 text-center">
+              <div className="text-sm font-semibold text-[#111414]">No workout history yet</div>
+              <p className="mt-1 text-xs text-[#8A8F8D]">
+                Log your first exercise in Workout to see PRs and progression charts.
               </p>
             </div>
           ) : (
@@ -565,10 +554,10 @@ export function GymTab({
                     key={name}
                     type="button"
                     onClick={() => setSelectedProgressExercise(name)}
-                    className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                    className={`shrink-0 rounded-[10px] px-3 py-2 text-xs font-semibold transition-colors ${
                       activeProgressExercise === name
                         ? "bg-[#111414] text-white"
-                        : "border border-[#E2E5E0] bg-white text-[#5A6260]"
+                        : "border border-[rgba(17,20,20,0.085)] bg-white text-[#555A58]"
                     }`}
                   >
                     {name}
@@ -577,32 +566,32 @@ export function GymTab({
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-2xl border border-[#E2E5E0] bg-white p-3">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                    <Trophy className="h-3 w-3 text-[#E64815]" />
-                    Heaviest
+                <div className="dz-card p-3">
+                  <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+                    <Trophy className="h-3 w-3 text-[#E85D26]" />
+                    Max Wt
                   </div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-[#0E1111] tabular-nums">
+                  <div className="mt-1 font-display text-[22px] font-bold text-[#111414] tabular-nums">
                     {progressPRs.heaviestWeight}
-                    <span className="ml-0.5 font-mono-num text-xs font-medium text-[#5A6260]">kg</span>
+                    <span className="ml-0.5 font-mono-num text-xs font-medium text-[#8A8F8D]">kg</span>
                   </div>
                 </div>
-                <div className="rounded-2xl border border-[#E2E5E0] bg-white p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
+                <div className="dz-card p-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
                     Est. 1RM
                   </div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-[#0E7C5B] tabular-nums">
+                  <div className="mt-1 font-display text-[22px] font-bold text-[#46612B] tabular-nums">
                     {progressPRs.best1RM}
-                    <span className="ml-0.5 font-mono-num text-xs font-medium text-[#5A6260]">kg</span>
+                    <span className="ml-0.5 font-mono-num text-xs font-medium text-[#8A8F8D]">kg</span>
                   </div>
                 </div>
-                <div className="rounded-2xl border border-[#E2E5E0] bg-white p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#5A6260]">
-                    Best Set Vol
+                <div className="dz-card p-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+                    Best Vol
                   </div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-[#0E1111] tabular-nums">
+                  <div className="mt-1 font-display text-[22px] font-bold text-[#111414] tabular-nums">
                     {progressPRs.bestSetVolume}
-                    <span className="ml-0.5 font-mono-num text-xs font-medium text-[#5A6260]">kg</span>
+                    <span className="ml-0.5 font-mono-num text-xs font-medium text-[#8A8F8D]">kg</span>
                   </div>
                 </div>
               </div>
@@ -610,22 +599,22 @@ export function GymTab({
               <ProgressionChart exerciseName={activeProgressExercise} points={progressHistory} />
 
               <div className="space-y-2">
-                <h2 className="font-display text-xs font-bold uppercase tracking-wider text-[#5A6260]">
-                  Session History ({progressHistory.length})
+                <h2 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+                  Session History · {progressHistory.length}
                 </h2>
-                <div className="divide-y divide-[#E2E5E0] overflow-hidden rounded-2xl border border-[#E2E5E0] bg-white">
+                <div className="dz-card divide-y divide-[rgba(17,20,20,0.085)] overflow-hidden">
                   {[...progressHistory].reverse().map((pt) => (
                     <div key={pt.date} className="px-3.5 py-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-[#0E1111]">
+                        <span className="text-sm font-semibold text-[#111414]">
                           {formatShortDate(pt.date)}
                         </span>
-                        <span className="font-mono-num text-xs font-semibold text-[#0E7C5B]">
-                          Est. 1RM {pt.best1RM} kg
+                        <span className="font-mono-num text-xs font-semibold text-[#46612B]">
+                          1RM {pt.best1RM} kg
                         </span>
                       </div>
-                      <div className="mt-1 font-mono-num text-xs text-[#5A6260]">
-                        {pt.sets.map((s) => `${s.weightKg}kg × ${s.reps}`).join("  ·  ")}
+                      <div className="mt-1 font-mono-num text-xs text-[#8A8F8D]">
+                        {pt.sets.map((s) => `${s.weightKg}kg × ${s.reps}`).join(" · ")}
                       </div>
                     </div>
                   ))}
@@ -636,19 +625,19 @@ export function GymTab({
         </div>
       )}
 
-      {/* Add Exercise Bottom Sheet */}
+      {/* Add Exercise Modal */}
       {pickerOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
           <div className="max-h-[90dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-4 pb-8 sm:rounded-2xl">
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#E2E5E0] pb-3">
-              <h3 className="min-w-0 truncate font-display text-lg font-bold text-[#0E1111]">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[rgba(17,20,20,0.085)] pb-3">
+              <h3 className="min-w-0 truncate font-display text-lg font-bold text-[#111414]">
                 Add Exercise
               </h3>
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
                 aria-label="Close"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E5E0] text-[#5A6260]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[rgba(17,20,20,0.12)] text-[#555A58]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -708,18 +697,18 @@ function ProgressionChart({ exerciseName, points }: ProgressionChartProps) {
   const ticks = [minVal, Math.round((minVal + maxVal) / 2), maxVal];
 
   return (
-    <div className="rounded-2xl border border-[#E2E5E0] bg-white p-3.5">
+    <div className="dz-card p-3.5">
       <div className="mb-2 flex items-center justify-between">
-        <div className="font-display text-sm font-bold text-[#0E1111]">
+        <div className="font-display text-sm font-bold text-[#111414]">
           {exerciseName} Progression
         </div>
         <div className="flex items-center gap-3 text-[10px] font-semibold">
-          <span className="flex items-center gap-1 text-[#0E7C5B]">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#0E7C5B]" />
+          <span className="flex items-center gap-1 text-[#46612B]">
+            <span className="inline-block h-2 w-2 rounded-full bg-[#88AB62]" />
             Est. 1RM
           </span>
-          <span className="flex items-center gap-1 text-[#E64815]">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#E64815]" />
+          <span className="flex items-center gap-1 text-[#E85D26]">
+            <span className="inline-block h-2 w-2 rounded-full bg-[#E85D26]" />
             Top Weight
           </span>
         </div>
@@ -730,12 +719,12 @@ function ProgressionChart({ exerciseName, points }: ProgressionChartProps) {
           const y = yAt(t);
           return (
             <g key={t}>
-              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#ECEFED" strokeWidth="1" />
+              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#ECEAE3" strokeWidth="1" />
               <text
                 x={padL - 6}
                 y={y + 3}
                 textAnchor="end"
-                className="fill-[#7D8582] font-mono text-[9px]"
+                className="fill-[#8A8F8D] font-mono text-[9px]"
               >
                 {t}
               </text>
@@ -745,8 +734,8 @@ function ProgressionChart({ exerciseName, points }: ProgressionChartProps) {
 
         {points.length > 1 && (
           <>
-            <path d={rmLine} fill="none" stroke="#0E7C5B" strokeWidth="2.2" strokeLinecap="round" />
-            <path d={maxLine} fill="none" stroke="#E64815" strokeWidth="2.2" strokeLinecap="round" />
+            <path d={rmLine} fill="none" stroke="#88AB62" strokeWidth="2.2" strokeLinecap="round" />
+            <path d={maxLine} fill="none" stroke="#E85D26" strokeWidth="2.2" strokeLinecap="round" />
           </>
         )}
 
@@ -759,14 +748,14 @@ function ProgressionChart({ exerciseName, points }: ProgressionChartProps) {
             i === Math.floor(points.length / 2);
           return (
             <g key={p.date}>
-              <circle cx={x} cy={yAt(p.best1RM)} r="3.5" fill="#0E7C5B" />
-              <circle cx={x} cy={yAt(p.maxWeight)} r="3.5" fill="#E64815" />
+              <circle cx={x} cy={yAt(p.best1RM)} r="3.5" fill="#88AB62" />
+              <circle cx={x} cy={yAt(p.maxWeight)} r="3.5" fill="#E85D26" />
               {showLabel && (
                 <text
                   x={x}
                   y={height - 6}
                   textAnchor="middle"
-                  className="fill-[#7D8582] font-mono text-[9px]"
+                  className="fill-[#8A8F8D] font-mono text-[9px]"
                 >
                   {formatShortDate(p.date)}
                 </text>

@@ -341,3 +341,57 @@ export async function scanMealPhoto(apiKey: string, base64Jpeg: string, note: st
   }
   return parseMealResponse(extractGeminiText(payload));
 }
+
+export async function lookupFoodMacrosWithAI(
+  apiKey: string,
+  foodQuery: string,
+  defaultGrams = 100
+): Promise<LabelScanResult> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    throw new Error("Add your Gemini API key in Settings first.");
+  }
+  const cleanQuery = foodQuery.trim();
+  if (!cleanQuery) {
+    throw new Error("Enter a food name to look up.");
+  }
+
+  const prompt = [
+    "You are a nutrition database assistant. Estimate standard nutrition values PER 100 GRAMS for the requested food.",
+    `Food: "${cleanQuery}"`,
+    "If the food specifies a portion in grams (e.g. '100g raw chicken breast'), return that as servingGrams; otherwise return " +
+      `${Math.max(1, Math.round(defaultGrams))}.`,
+    "Return ONLY valid JSON with these exact keys (no markdown fences, no commentary):",
+    "{",
+    '  "productName": "clean food name without the gram amount",',
+    '  "kcalPer100g": 0,',
+    '  "proteinPer100g": 0,',
+    '  "carbsPer100g": 0,',
+    '  "fatPer100g": 0,',
+    '  "servingGrams": 100',
+    "}",
+  ].join("\n");
+
+  const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(cleanKey)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+
+  const payload = (await res.json().catch(() => null)) as unknown;
+  if (!res.ok) {
+    const errMsg =
+      (payload as { error?: { message?: string } } | null)?.error?.message ||
+      `Gemini request failed (HTTP ${res.status}).`;
+    throw new Error(errMsg);
+  }
+
+  const rawText = extractGeminiText(payload);
+  return parseLabelScanResponse(rawText);
+}

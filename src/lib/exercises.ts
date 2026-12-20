@@ -7,7 +7,8 @@ export type MuscleGroup =
   | "biceps"
   | "triceps"
   | "abs"
-  | "fight";
+  | "fight"
+  | "cardio";
 
 export interface MuscleGroupMeta {
   id: MuscleGroup;
@@ -30,6 +31,7 @@ export const MUSCLE_GROUPS: MuscleGroupMeta[] = [
   { id: "triceps", label: "Triceps", short: "Triceps" },
   { id: "abs", label: "Abs / Core", short: "Abs" },
   { id: "fight", label: "Fight / Power", short: "Fight" },
+  { id: "cardio", label: "Cardio", short: "Cardio" },
 ];
 
 export const EXERCISE_LIBRARY: ExerciseLibraryItem[] = [
@@ -121,6 +123,18 @@ export const EXERCISE_LIBRARY: ExerciseLibraryItem[] = [
   { name: "Box Jumps", group: "fight" },
   { name: "Landmine Press", group: "fight" },
   { name: "Battle Ropes", group: "fight" },
+
+  // Cardio
+  { name: "Treadmill Run", group: "cardio" },
+  { name: "Incline Treadmill Walk", group: "cardio" },
+  { name: "StairMaster", group: "cardio" },
+  { name: "Rowing Machine", group: "cardio" },
+  { name: "Air / Assault Bike", group: "cardio" },
+  { name: "Stationary Bike", group: "cardio" },
+  { name: "Jump Rope", group: "cardio" },
+  { name: "Elliptical", group: "cardio" },
+  { name: "Hill / Treadmill Sprints", group: "cardio" },
+  { name: "Swimming", group: "cardio" },
 ];
 
 const EXACT_MAP = new Map<string, MuscleGroup>(
@@ -131,6 +145,8 @@ export function getMuscleGroupForExercise(name: string): MuscleGroup {
   const n = name.trim().toLowerCase();
   const exact = EXACT_MAP.get(n);
   if (exact) return exact;
+
+  if (/treadmill|stair|rowing machine|rower|erg\b|bike|cycling|jump rope|skipping|elliptical|sprint|swim|\brun\b|running|jog|cardio/.test(n)) return "cardio";
 
   if (/glute|hip thrust|kickback|step-up|sumo/.test(n)) return "glutes";
   if (/squat|leg |lunge|calf|adductor|abductor|rdl|romanian|deadlift/.test(n)) return "legs";

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FolderKanban,
   Play,
+  Trash2,
   X,
 } from "lucide-react";
 import type {
@@ -35,6 +36,7 @@ interface WeeklyCalendarCardProps {
   onStartTemplate: (template: WorkoutTemplate) => void;
   onQuickLogExercise: (exerciseName: string) => void;
   onOpenTemplates: () => void;
+  onDeleteTemplate: (templateId: string) => void;
 }
 
 const TWO_LETTER_DAY: Record<WeekdayKey, string> = {
@@ -76,10 +78,12 @@ export function WeeklyCalendarCard({
   onStartTemplate,
   onQuickLogExercise,
   onOpenTemplates,
+  onDeleteTemplate,
 }: WeeklyCalendarCardProps) {
   const [swapSource, setSwapSource] = useState<WeekdayKey | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [panelHidden, setPanelHidden] = useState(false);
 
   const todayKey = toDateKey();
   const weekDays = getWeekDates(selectedDate);
@@ -113,6 +117,14 @@ export function WeeklyCalendarCard({
       return;
     }
     setAssignOpen(false);
+    if (date === selectedDate) {
+      // Tap the selected day again to minimise / restore the day plan
+      setPanelHidden((h) => !h);
+      setPlanOpen(false);
+      return;
+    }
+    setPlanOpen(false);
+    setPanelHidden(false);
     onSelectDate(date);
   }
 
@@ -255,7 +267,8 @@ export function WeeklyCalendarCard({
       </div>
 
       {/* Selected Day Accordion Plan Card */}
-      <div className="mt-3 overflow-hidden rounded-xl border border-[#E2E5E0] bg-[#F9FAF8]">
+      {!panelHidden && (
+      <div data-testid="day-plan" className="mt-3 overflow-hidden rounded-xl border border-[#E2E5E0] bg-[#F9FAF8]">
         <div className="flex items-center justify-between gap-2 px-3 py-2.5">
           {selectedTemplate ? (
             <button
@@ -434,24 +447,39 @@ export function WeeklyCalendarCard({
               >
                 Off Day
               </button>
-              {templates.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => {
-                    onAssignDay(selectedWd, tpl.id);
-                    setAssignOpen(false);
-                  }}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                    selectedTemplateId === tpl.id
-                      ? "bg-[#E64815] text-white"
-                      : "border border-[#D4D9D3] bg-[#F5F6F4] text-[#0E1111]"
-                  }`}
-                >
-                  {tpl.name}
-                </button>
-              ))}
             </div>
+            {templates.length > 0 && (
+              <ul className="divide-y divide-[#ECEFED] rounded-lg border border-[#E2E5E0]">
+                {templates.map((tpl) => (
+                  <li key={tpl.id} className="flex min-w-0 items-center gap-3 pl-1 pr-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAssignDay(selectedWd, tpl.id);
+                        setAssignOpen(false);
+                      }}
+                      className={`min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm font-semibold ${
+                        selectedTemplateId === tpl.id ? "text-[#E64815]" : "text-[#0E1111]"
+                      }`}
+                    >
+                      {tpl.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${tpl.name}`}
+                      onClick={() => {
+                        if (window.confirm(`Delete "${tpl.name}"? Days using it become off days.`)) {
+                          onDeleteTemplate(tpl.id);
+                        }
+                      }}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#9A2D0B] active:bg-[#FFF1EC]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {templates.length === 0 && (
               <button
                 type="button"
@@ -467,6 +495,7 @@ export function WeeklyCalendarCard({
           </div>
         )}
       </div>
+      )}
     </section>
   );
 }

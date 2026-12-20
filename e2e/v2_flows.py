@@ -1,5 +1,5 @@
 """E2E v2 flows at iPhone 390x844:
-- Weekly calendar swap + Start Today's Workout + Rest Timer
+- Weekly calendar swap + Start Today's Workout
 - Fight & Conditioning logging (Sparring)
 - Saved Meals 1-tap log + Copy Yesterday + Training/Off-Day toggle
 - Monthly Overview calendar grid, day tap, Training & Nutrition totals
@@ -129,17 +129,15 @@ with sync_playwright() as p:
     pg.tap("button:has-text('Copy Selected (2)')")
     pg.wait_for_selector("text=Salmon & Potatoes", timeout=4000)
 
-    # 2. Gym Tab: Weekly Calendar + Start Today's Workout + Rest Timer + 2-tap Swap
+    # 2. Gym Tab: Weekly Calendar + Start Today's Workout + 2-tap Swap
     pg.tap("nav button:has-text('Gym')")
     pg.wait_for_selector("text=Start Upper Strength", timeout=4000)
     check_no_overflow(pg, "Gym weekly calendar")
 
-    # Start Today's Workout + start 90s Rest Timer
+    # Start Today's Workout; Rest Timer was removed in v2.2
     pg.tap("button:has-text('Start Upper Strength')")
     pg.wait_for_selector("text=Last (Dec 16):", timeout=4000)
-    pg.tap("button:has-text('90s')")
-    pg.wait_for_timeout(250)
-    assert "01:30" in pg.inner_text("section[aria-label='Rest timer']") or "01:29" in pg.inner_text("section[aria-label='Rest timer']")
+    assert pg.locator("text=Rest Timer").count() == 0
     check_no_overflow(pg, "Gym started workout + timer")
     if PREVIEW:
         pg.screenshot(path=f"{PREVIEW}/07-v2-calendar-gym.png")

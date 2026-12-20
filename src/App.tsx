@@ -1,3 +1,4 @@
+import { removeTemplate } from "./lib/templates";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Dumbbell, Settings, Utensils } from "lucide-react";
 import type {
@@ -320,15 +321,8 @@ export function App() {
 
   function handleDeleteTemplate(templateId: string) {
     setData((prev) => {
-      const nextSched = { ...prev.weeklySchedule };
-      (Object.keys(nextSched) as WeekdayKey[]).forEach((k) => {
-        if (nextSched[k] === templateId) nextSched[k] = null;
-      });
-      return {
-        ...prev,
-        workoutTemplates: prev.workoutTemplates.filter((t) => t.id !== templateId),
-        weeklySchedule: nextSched,
-      };
+      const r = removeTemplate(prev.workoutTemplates, prev.weeklySchedule, templateId);
+      return { ...prev, workoutTemplates: r.templates, weeklySchedule: r.schedule };
     });
   }
 

@@ -85,5 +85,11 @@ export function MuscleIcon({ group, className = "h-4 w-4" }: MuscleIconProps) {
           <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z" />
         </svg>
       );
+    case "cardio":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <path d="M3 12h4l2-5 4 10 2-5h6" />
+        </svg>
+      );
   }
 }

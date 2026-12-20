@@ -251,7 +251,7 @@ describe("monthly overview aggregation", () => {
 
 describe("exercise library & muscle group lookup", () => {
   it("contains 70+ exercises across all 9 muscle groups and infers custom exercises", () => {
-    expect(MUSCLE_GROUPS).toHaveLength(9);
+    expect(MUSCLE_GROUPS).toHaveLength(10);
     expect(EXERCISE_LIBRARY.length).toBeGreaterThanOrEqual(70);
     expect(getMuscleGroupForExercise("Back Squat")).toBe("legs");
     expect(getMuscleGroupForExercise("Barbell Hip Thrust")).toBe("glutes");

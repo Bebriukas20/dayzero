@@ -30,7 +30,6 @@ import {
 import { parseNum } from "../lib/macros";
 import { WeeklyCalendarCard } from "./WeeklyCalendarCard";
 import { WorkoutTemplatesModal } from "./WorkoutTemplatesModal";
-import { RestTimerBar } from "./RestTimerBar";
 import { FightLogView } from "./FightLogView";
 import { ExercisePickerPanel } from "./ExercisePickerPanel";
 import { MuscleIcon } from "./MuscleIcon";
@@ -324,6 +323,7 @@ export function GymTab({
             setView("log");
           }}
           onOpenTemplates={() => setTemplatesOpen(true)}
+          onDeleteTemplate={onDeleteTemplate}
         />
       )}
 
@@ -363,8 +363,6 @@ export function GymTab({
 
       {view === "log" ? (
         <>
-          {/* Compact Built-In Rest Timer */}
-          <RestTimerBar />
 
           {/* Session Summary Strip */}
           {currentSession && currentSession.exercises.length > 0 && (

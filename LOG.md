@@ -40,3 +40,11 @@
 - **Accordion Day Plan + Check-off:** Assigned day workout collapses cleanly by default showing `X/N done` progress; tapping expands a checklist with 1-tap exercise checkmarks persisted per date in `StorageAdapter`, muscle icons, and quick Log buttons.
 - **71-Exercise Library + Muscle Icons:** Added `src/lib/exercises.ts` (71 exercises across 9 muscle groups) and `src/components/MuscleIcon.tsx` (9 minimal SVG icons) in Add Exercise, Saved Workouts builder, Accordion Day Plan, and active Workout Log.
 - Service worker cache bumped to `kcal-lift-v6`.
+
+## v2.2 — 2026-12-20
+- Delete saved workouts from the Assign picker (trash per row), the Workouts list, and the edit form; confirm first; any weekday using it is cleared (removeTemplate in src/lib/templates.ts).
+- Tap the selected calendar day again to hide/show the day plan card; switching days opens it collapsed.
+- Removed the Rest Timer (RestTimerBar deleted).
+- New Cardio group (10 exercises) with its own SVG icon and keyword inference.
+- SW cache now auto-versioned per build (replaces manual kcal-lift-vN bumps).
+- Auto-update: build stamps dist/sw.js (__BUILD_VERSION__) and writes dist/version.json; SW skipWaiting/claim, network-first HTML, cache-first /assets; client checks for updates on load, foreground, focus and every 5 min, reloads once on controllerchange (only if a previous controller existed).

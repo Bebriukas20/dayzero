@@ -138,7 +138,9 @@ export function WorkoutTemplatesModal({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteTemplate(tpl.id)}
+                        onClick={() => {
+                          if (window.confirm(`Delete "${tpl.name}"? Days using it become off days.`)) onDeleteTemplate(tpl.id);
+                        }}
                         aria-label={`Delete ${tpl.name}`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5A6260] active:bg-[#FEF2F2] active:text-[#C81E1E]"
                       >
@@ -247,6 +249,21 @@ export function WorkoutTemplatesModal({
                 <Check className="h-4 w-4" />
                 Save Workout
               </button>
+              {editingId && editingId !== "new" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete "${name || "this workout"}"? Days using it become off days.`)) {
+                      onDeleteTemplate(editingId);
+                      setEditingId(null);
+                    }
+                  }}
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E2E5E0] px-4 py-2.5 text-sm font-semibold text-[#9A2D0B] active:bg-[#FFF1EC]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Workout
+                </button>
+              )}
             </div>
           </form>
         )}

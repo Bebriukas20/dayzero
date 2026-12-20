@@ -464,6 +464,11 @@ export function App() {
             onDeleteEntry={handleDeleteEntry}
             onOpenSettings={() => setActiveTab("settings")}
             caloriesOnly={data.settings.trackingMode === "calories_only"}
+            coachProfile={{
+              nutritionGoal: data.settings.nutritionGoal,
+              weightKg: data.settings.body?.weightKg,
+              heightCm: data.settings.body?.heightCm,
+            }}
           />
         )}
         {activeTab === "gym" && (

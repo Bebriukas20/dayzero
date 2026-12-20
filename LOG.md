@@ -114,3 +114,10 @@
 
 ## v3.4 — 2026-12-20
 - "What should I eat?" card: Close pill (X) beside Ask appears once suggestions or an error are open; one tap clears them and collapses the card.
+
+## v3.5 — 2026-12-21: Goal-based macros + Body Profile
+- Settings: Goal pills Cut / Maintain / Bulk / Custom (settings.nutritionGoal; fresh installs Maintain, older data loads as Custom so numbers stay). Splits 35/40/25, 30/45/25, 25/50/25 shown under the pills.
+- Changing kcal (main, Training, Off Day; comma-safe) recalculates P/C/F from the goal split, or scales the existing ratio on Custom. Editing P/C/F keeps the number and switches to Custom. Works silently in Calories-Only mode.
+- Body Profile: weight, height, age (blank = 30), sex, activity (default Moderate). "Calculate targets" uses Mifflin-St Jeor TDEE: Cut -500 (min 1200), Maintain, Bulk +300; Custom uses TDEE with Maintain split; Off Day 200 kcal lower.
+- AI coach prompt now includes goal, weight and height.
+- New src/lib/nutrition.ts + v35 tests (68 total pass).

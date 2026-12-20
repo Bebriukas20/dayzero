@@ -13,6 +13,16 @@ import {
 import type { AppData, AppSettings, MacroTargets } from "../types";
 import { exportBackupJson, parseBackupJson } from "../lib/storage";
 import { toDateKey } from "../lib/date";
+import {
+  GOAL_LABELS,
+  calcTdee,
+  settingsCalculate,
+  settingsGoalChange,
+  settingsKcalChange,
+  settingsMacroEdit,
+  splitLabel,
+} from "../lib/nutrition";
+import type { BodyProfile, NutritionGoal } from "../types";
 
 interface SettingsTabProps {
   data: AppData;
@@ -38,14 +48,33 @@ export function SettingsTab({
 
   function updateTarget(key: keyof MacroTargets, raw: string) {
     const val = Math.max(0, parseNum(raw) || 0);
-    onUpdateSettings({
-      ...data.settings,
-      targets: {
-        ...targets,
-        [key]: key === "kcal" ? Math.round(val) : val,
-      },
-    });
+    onUpdateSettings(
+      key === "kcal"
+        ? settingsKcalChange(data.settings, "targets", val)
+        : settingsMacroEdit(data.settings, "targets", key, val),
+    );
   }
+
+  const goal: NutritionGoal = data.settings.nutritionGoal ?? "custom";
+  const body = data.settings.body ?? {};
+  const tdee = calcTdee(body);
+  const [bodyDraft, setBodyDraft] = useState<Record<string, string>>({});
+  function updateBody(key: "weightKg" | "heightCm" | "age", raw: string) {
+    setBodyDraft((d) => ({ ...d, [key]: raw }));
+    const v = parseNum(raw) || 0;
+    const nextBody: BodyProfile = { ...body, [key]: v > 0 ? v : undefined };
+    onUpdateSettings({ ...data.settings, body: nextBody });
+  }
+  function setBodyChoice(patch: Partial<BodyProfile>) {
+    onUpdateSettings({ ...data.settings, body: { ...body, ...patch } });
+  }
+  const pillCls = (active: boolean) =>
+    "rounded-[8px] px-1 py-2 text-xs transition-all " +
+    (active
+      ? "bg-white font-semibold text-[#111414] shadow-[0_1px_2px_rgba(17,20,20,0.06)]"
+      : "font-medium text-[#555A58]");
+  const inputCls =
+    "w-full rounded-[10px] border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] px-2 py-2 font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:bg-white focus:outline-none";
 
   function handleExport() {
     const json = exportBackupJson(data);
@@ -97,6 +126,76 @@ export function SettingsTab({
         </h1>
       </header>
 
+      {/* Body Profile */}
+      <section className="dz-card space-y-3 p-[15px]" data-testid="body-profile">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">
+            Body Profile
+          </h2>
+          {tdee != null && (
+            <span className="font-mono-num text-[11px] text-[#8A8F8D]" data-testid="tdee">
+              TDEE {tdee} kcal
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              { key: "weightKg" as const, label: "Weight kg" },
+              { key: "heightCm" as const, label: "Height cm" },
+              { key: "age" as const, label: "Age" },
+            ] as const
+          ).map((f) => (
+            <div key={f.key} className="min-w-0">
+              <label className="mb-1 block text-[11px] font-medium text-[#555A58]">{f.label}</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={f.label}
+                placeholder={f.key === "age" ? "30" : ""}
+                value={bodyDraft[f.key] ?? (body[f.key] ? String(body[f.key]).replace(".", ",") : "")}
+                onChange={(e) => updateBody(f.key, e.target.value)}
+                className={inputCls}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 rounded-[11px] bg-[#E9E6DF] p-[3px]" role="radiogroup" aria-label="Sex">
+          {(["male", "female"] as const).map((sx) => (
+            <button key={sx} type="button" role="radio" aria-checked={(body.sex ?? "male") === sx}
+              onClick={() => setBodyChoice({ sex: sx })} className={pillCls((body.sex ?? "male") === sx)}>
+              {sx === "male" ? "Male" : "Female"}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-4 rounded-[11px] bg-[#E9E6DF] p-[3px]" role="radiogroup" aria-label="Activity">
+          {(
+            [
+              { id: "light" as const, label: "Light" },
+              { id: "moderate" as const, label: "Moderate" },
+              { id: "active" as const, label: "Active" },
+              { id: "very_active" as const, label: "Very act." },
+            ] as const
+          ).map((a) => (
+            <button key={a.id} type="button" role="radio" aria-checked={(body.activity ?? "moderate") === a.id}
+              onClick={() => setBodyChoice({ activity: a.id })} className={pillCls((body.activity ?? "moderate") === a.id)}>
+              {a.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={tdee == null}
+          onClick={() => onUpdateSettings(settingsCalculate(data.settings))}
+          className="w-full rounded-[10px] bg-[#E85D26] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-40"
+        >
+          Calculate targets
+        </button>
+        {tdee == null && (
+          <p className="text-[11px] text-[#8A8F8D]">Add weight and height to calculate.</p>
+        )}
+      </section>
+
       {/* Daily Targets */}
       <section className="dz-card space-y-3 p-[15px]">
         <div className="flex items-baseline justify-between gap-2">
@@ -145,6 +244,21 @@ export function SettingsTab({
               </button>
             );
           })}
+        </div>
+
+        <div>
+          <div className="grid grid-cols-4 rounded-[11px] bg-[#E9E6DF] p-[3px]" role="radiogroup" aria-label="Goal">
+            {(["cut", "maintain", "bulk", "custom"] as const).map((g) => (
+              <button key={g} type="button" role="radio" aria-checked={goal === g}
+                onClick={() => onUpdateSettings(settingsGoalChange(data.settings, g))}
+                className={pillCls(goal === g)}>
+                {GOAL_LABELS[g]}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 font-mono-num text-[11px] text-[#8A8F8D]" data-testid="goal-split">
+            {splitLabel(data.settings.trainingTargets && data.settings.splitTrainingTargets ? data.settings.trainingTargets : targets)}
+          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -244,13 +358,11 @@ export function SettingsTab({
                             value={grp[f.key] || ""}
                             onChange={(e) => {
                               const val = Math.max(0, parseNum(e.target.value) || 0);
-                              onUpdateSettings({
-                                ...data.settings,
-                                [group]: {
-                                  ...grp,
-                                  [f.key]: f.key === "kcal" ? Math.round(val) : val,
-                                },
-                              });
+                              onUpdateSettings(
+                                f.key === "kcal"
+                                  ? settingsKcalChange({ ...data.settings, [group]: grp }, group, val)
+                                  : settingsMacroEdit({ ...data.settings, [group]: grp }, group, f.key, val),
+                              );
                             }}
                             className="w-full rounded-[8px] border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] px-2 py-2 font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:bg-white focus:outline-none"
                           />

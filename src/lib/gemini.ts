@@ -186,6 +186,9 @@ export interface FoodCoachInput {
   note?: string;
   /** Calories-only mode: no protein/carb/fat goals. */
   caloriesOnly?: boolean;
+  nutritionGoal?: "cut" | "maintain" | "bulk" | "custom";
+  weightKg?: number;
+  heightCm?: number;
 }
 
 const SLOT_RULES: Record<string, string> = {
@@ -220,6 +223,12 @@ export function buildCoachPrompt(input: FoodCoachInput): string {
           `Macro furthest behind target: ${behind}. Prioritise it in every suggestion.`,
           `Every suggestion must be at most ${kcalLeft} kcal and must not push any macro far past its remaining amount.`,
         ]),
+    input.nutritionGoal
+      ? `Goal: ${({ cut: "Cut (fat loss, keep protein high)", maintain: "Maintain", bulk: "Bulk (muscle gain)", custom: "Custom" } as const)[input.nutritionGoal]}.`
+      : "",
+    input.weightKg || input.heightCm
+      ? `Body: ${[input.weightKg ? `${input.weightKg} kg` : "", input.heightCm ? `${input.heightCm} cm` : ""].filter(Boolean).join(", ")}.`
+      : "",
     input.dayMode ? `Day type: ${input.dayMode === "training" ? "Training Day" : "Off Day"}.` : "",
     input.fightSessions && input.fightSessions.length > 0
       ? `Fight / conditioning logged today: ${input.fightSessions.join("; ")}. Factor this training load into recovery.`

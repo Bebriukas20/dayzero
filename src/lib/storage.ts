@@ -1,3 +1,5 @@
+import { isNutritionGoal } from "./nutrition";
+import type { BodyProfile } from "../types";
 import { parseDatePlan } from "./datePlans";
 import type { DatePlan } from "../types";
 import type {
@@ -35,6 +37,7 @@ export function createEmptyAppData(): AppData {
     settings: {
       targets: { ...DEFAULT_TARGETS },
       geminiApiKey: "",
+      nutritionGoal: "maintain",
     },
     foods: [],
     foodLogs: [],
@@ -360,6 +363,19 @@ export function validateAppData(raw: unknown): AppData {
     targets,
     geminiApiKey: asString(rawSettings.geminiApiKey).trim(),
   };
+  // Older data had no goal: treat its numbers as Custom so nothing is overwritten.
+  settings.nutritionGoal = isNutritionGoal(rawSettings.nutritionGoal) ? rawSettings.nutritionGoal : "custom";
+  if (rawSettings.body && typeof rawSettings.body === "object") {
+    const rb = rawSettings.body as Record<string, unknown>;
+    const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
+    const body: BodyProfile = {};
+    if (n(rb.weightKg)) body.weightKg = n(rb.weightKg);
+    if (n(rb.heightCm)) body.heightCm = n(rb.heightCm);
+    if (n(rb.age)) body.age = n(rb.age);
+    if (rb.sex === "male" || rb.sex === "female") body.sex = rb.sex;
+    if (rb.activity === "light" || rb.activity === "moderate" || rb.activity === "active" || rb.activity === "very_active") body.activity = rb.activity;
+    settings.body = body;
+  }
   if (splitTrainingTargets) {
     settings.splitTrainingTargets = true;
   }

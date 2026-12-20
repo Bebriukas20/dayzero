@@ -53,6 +53,7 @@ interface FoodTabProps {
   onDeleteEntry: (entryId: string) => void;
   onOpenSettings: () => void;
   caloriesOnly?: boolean;
+  coachProfile?: { nutritionGoal?: "cut" | "maintain" | "bulk" | "custom"; weightKg?: number; heightCm?: number };
 }
 
 type GoalTone = "left" | "hit" | "over";
@@ -114,6 +115,7 @@ export function FoodTab({
   onDeleteEntry,
   onOpenSettings,
   caloriesOnly = false,
+  coachProfile,
 }: FoodTabProps) {
   const [activeModal, setActiveModal] = useState<
     "barcode" | "label" | "meal" | "add" | "saved-meals" | "save-today" | "copy-yesterday" | null
@@ -185,6 +187,7 @@ export function FoodTab({
         fightSessions: todayFightSessions.map(formatFightSessionSummary),
         note: coachNote,
         caloriesOnly,
+        ...coachProfile,
       });
       setSuggestions(res);
     } catch (err) {

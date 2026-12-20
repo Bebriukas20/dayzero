@@ -162,7 +162,18 @@ export type TrackingMode = "macros" | "calories_only";
 
 export type DayMode = "training" | "off";
 
+export type NutritionGoal = "cut" | "maintain" | "bulk" | "custom";
+export interface BodyProfile {
+  weightKg?: number;
+  heightCm?: number;
+  age?: number;
+  sex?: "male" | "female";
+  activity?: "light" | "moderate" | "active" | "very_active";
+}
+
 export interface AppSettings {
+  nutritionGoal?: NutritionGoal;
+  body?: BodyProfile;
   targets: MacroTargets;
   splitTrainingTargets?: boolean;
   trainingTargets?: MacroTargets;

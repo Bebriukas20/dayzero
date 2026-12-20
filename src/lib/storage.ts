@@ -3,6 +3,7 @@ import type { DatePlan } from "../types";
 import type {
   AppData,
   DayMode,
+  ExerciseTrackingType,
   FightActivityType,
   FightSession,
   FoodItem,
@@ -44,6 +45,7 @@ export function createEmptyAppData(): AppData {
     savedMeals: [],
     completedPlanExercises: {},
     datePlans: {},
+    customExerciseTypes: {},
   };
 }
 
@@ -86,6 +88,19 @@ const VALID_MUSCLE_GROUPS = new Set<MuscleGroup>([
   "fight",
   "cardio",
 ]);
+
+const VALID_TRACKING_TYPES = new Set<ExerciseTrackingType>([
+  "weighted",
+  "bodyweight",
+  "timed",
+  "cardio",
+]);
+
+function asOptionalTrackingType(val: unknown): ExerciseTrackingType | undefined {
+  return typeof val === "string" && VALID_TRACKING_TYPES.has(val as ExerciseTrackingType)
+    ? (val as ExerciseTrackingType)
+    : undefined;
+}
 
 function asOptionalCategory(val: unknown): MuscleGroup | undefined {
   return typeof val === "string" && VALID_MUSCLE_GROUPS.has(val as MuscleGroup)
@@ -182,14 +197,21 @@ export function validateAppData(raw: unknown): AppData {
             .filter((ex): ex is Record<string, unknown> => Boolean(ex && typeof ex === "object"))
             .map((ex) => {
               const category = asOptionalCategory(ex.category);
+              const trackingType = asOptionalTrackingType(ex.trackingType);
+              const durationUnit: "sec" | "min" | undefined = ex.durationUnit === "min" ? "min" : ex.durationUnit === "sec" ? "sec" : undefined;
               return {
                 id: asString(ex.id),
                 name: asString(ex.name).trim(),
                 ...(category ? { category } : {}),
+                ...(trackingType ? { trackingType } : {}),
+                ...(ex.completed === true ? { completed: true } : {}),
+                ...(ex.addedWeight === true ? { addedWeight: true } : {}),
+                ...(durationUnit ? { durationUnit } : {}),
                 sets: Array.isArray(ex.sets)
                   ? ex.sets
                       .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
                       .map((s) => {
+                        const durationSec = asOptionalPosNumber(s.durationSec);
                         const durationMin = asOptionalPosNumber(s.durationMin);
                         const speedKmh = asOptionalPosNumber(s.speedKmh);
                         const incline = asOptionalPosNumber(s.incline);
@@ -199,6 +221,7 @@ export function validateAppData(raw: unknown): AppData {
                           weightKg: asNonNegNumber(s.weightKg),
                           reps: Math.round(asNonNegNumber(s.reps)),
                           ...(s.completed === true ? { completed: true } : {}),
+                          ...(durationSec !== undefined ? { durationSec } : {}),
                           ...(durationMin !== undefined ? { durationMin } : {}),
                           ...(speedKmh !== undefined ? { speedKmh } : {}),
                           ...(incline !== undefined ? { incline } : {}),
@@ -216,6 +239,8 @@ export function validateAppData(raw: unknown): AppData {
         date: asString(w.date),
         notes: w.notes ? asString(w.notes) : undefined,
         exercises,
+        ...(w.completed === true ? { completed: true } : {}),
+        ...(typeof w.completedAt === "string" && w.completedAt ? { completedAt: w.completedAt } : {}),
         updatedAt: asString(w.updatedAt, new Date().toISOString()),
       };
     })
@@ -231,6 +256,8 @@ export function validateAppData(raw: unknown): AppData {
                 .filter((ex): ex is Record<string, unknown> => Boolean(ex && typeof ex === "object"))
                 .map((ex) => {
                   const category = asOptionalCategory(ex.category);
+                  const trackingType = asOptionalTrackingType(ex.trackingType);
+                  const targetDurationSec = asOptionalPosNumber(ex.targetDurationSec);
                   const targetMinutes = asOptionalPosNumber(ex.targetMinutes);
                   const targetSpeedKmh = asOptionalPosNumber(ex.targetSpeedKmh);
                   const targetIncline = asOptionalPosNumber(ex.targetIncline);
@@ -239,6 +266,7 @@ export function validateAppData(raw: unknown): AppData {
                     id: asString(ex.id),
                     name: asString(ex.name).trim(),
                     ...(category ? { category } : {}),
+                    ...(trackingType ? { trackingType } : {}),
                     targetSets:
                       ex.targetSets !== undefined && asNonNegNumber(ex.targetSets) > 0
                         ? Math.round(asNonNegNumber(ex.targetSets))
@@ -247,6 +275,7 @@ export function validateAppData(raw: unknown): AppData {
                       typeof ex.targetReps === "string" && ex.targetReps.trim()
                         ? ex.targetReps.trim()
                         : undefined,
+                    ...(targetDurationSec !== undefined ? { targetDurationSec } : {}),
                     ...(targetMinutes !== undefined ? { targetMinutes } : {}),
                     ...(targetSpeedKmh !== undefined ? { targetSpeedKmh } : {}),
                     ...(targetIncline !== undefined ? { targetIncline } : {}),
@@ -377,6 +406,15 @@ export function validateAppData(raw: unknown): AppData {
     }
   }
 
+  const customExerciseTypes: Record<string, ExerciseTrackingType> = {};
+  if (obj.customExerciseTypes && typeof obj.customExerciseTypes === "object") {
+    for (const [k, v] of Object.entries(obj.customExerciseTypes as Record<string, unknown>)) {
+      const cleanKey = k.trim().toLowerCase().replace(/\s+/g, " ");
+      const tt = asOptionalTrackingType(v);
+      if (cleanKey && tt) customExerciseTypes[cleanKey] = tt;
+    }
+  }
+
   return {
     version: 1,
     settings,
@@ -389,6 +427,7 @@ export function validateAppData(raw: unknown): AppData {
     savedMeals,
     completedPlanExercises,
     datePlans,
+    customExerciseTypes,
   };
 }
 

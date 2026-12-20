@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Dumbbell, Settings, Utensils } from "lucide-react";
 import type {
   ActiveTab,
+  ExerciseTrackingType,
   AppData,
   AppSettings,
   CoachSuggestion,
@@ -17,6 +18,7 @@ import type {
 } from "./types";
 import { createEmptyAppData, defaultStorage } from "./lib/storage";
 import { makeId, toDateKey } from "./lib/date";
+import { normalizeExerciseName } from "./lib/gym";
 import { calcMacrosForGrams, round1 } from "./lib/macros";
 import type { MealItem } from "./lib/gemini";
 import { mealItemLogName } from "./lib/meal";
@@ -372,6 +374,36 @@ export function App() {
     }));
   }
 
+  function handleSetPlanExerciseCompleted(exerciseName: string, completed: boolean) {
+    setData((prev) => {
+      const map = { ...(prev.completedPlanExercises ?? {}) };
+      const cur = map[selectedDate] ?? [];
+      const lower = exerciseName.toLowerCase();
+      const exists = cur.some((x) => x.toLowerCase() === lower);
+      if (completed && !exists) {
+        map[selectedDate] = [...cur, exerciseName];
+        return { ...prev, completedPlanExercises: map };
+      }
+      if (!completed && exists) {
+        map[selectedDate] = cur.filter((x) => x.toLowerCase() !== lower);
+        return { ...prev, completedPlanExercises: map };
+      }
+      return prev;
+    });
+  }
+
+  function handleSaveCustomExerciseType(exerciseName: string, trackingType: ExerciseTrackingType) {
+    const key = normalizeExerciseName(exerciseName);
+    if (!key) return;
+    setData((prev) => ({
+      ...prev,
+      customExerciseTypes: {
+        ...(prev.customExerciseTypes ?? {}),
+        [key]: trackingType,
+      },
+    }));
+  }
+
   function handleTogglePlanExercise(exerciseName: string) {
     setData((prev) => {
       const map = { ...(prev.completedPlanExercises ?? {}) };
@@ -444,6 +476,9 @@ export function App() {
             datePlans={data.datePlans}
             fightSessions={data.fightSessions}
             completedPlanExercises={data.completedPlanExercises?.[selectedDate] ?? []}
+            customExerciseTypes={data.customExerciseTypes ?? {}}
+            onSaveCustomExerciseType={handleSaveCustomExerciseType}
+            onSetPlanExerciseCompleted={handleSetPlanExerciseCompleted}
             onTogglePlanExercise={handleTogglePlanExercise}
             onUpsertWorkout={handleUpsertWorkout}
             onSaveTemplate={handleSaveTemplate}

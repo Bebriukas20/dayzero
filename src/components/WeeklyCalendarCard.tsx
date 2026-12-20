@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type {
+  ExerciseTrackingType,
   DatePlan,
   FightSession,
   WeekdayKey,
@@ -45,7 +46,7 @@ interface WeeklyCalendarCardProps {
   onAssignDay: (day: WeekdayKey, templateId: string | null) => void;
   onSwapDays: (dayA: WeekdayKey, dayB: WeekdayKey) => void;
   onStartTemplate: (template: WorkoutTemplate) => void;
-  onQuickLogExercise: (exerciseName: string, category?: MuscleGroup) => void;
+  onQuickLogExercise: (exerciseName: string, category?: MuscleGroup, trackingType?: ExerciseTrackingType) => void;
   onOpenTemplates: () => void;
   onDeleteTemplate: (templateId: string) => void;
   datePlans?: Record<string, DatePlan[]>;
@@ -427,9 +428,11 @@ export function WeeklyCalendarCard({
                   const group = cardio ? "cardio" : getMuscleGroupForExercise(ex.name);
                   const targetSpec = cardio
                     ? formatCardioTarget(ex)
-                    : ex.targetSets || ex.targetReps
-                      ? `${ex.targetSets ?? 3} × ${ex.targetReps ?? "8-12"}`
-                      : null;
+                    : ex.trackingType === "timed" && ex.targetDurationSec
+                      ? `${ex.targetSets ?? 3} × ${ex.targetDurationSec}s`
+                      : ex.targetSets || ex.targetReps
+                        ? `${ex.targetSets ?? 3} × ${ex.targetReps ?? "8-12"}`
+                        : null;
                   return (
                     <div key={ex.id} className="flex items-center gap-2.5 px-3.5 py-2.5">
                       <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[rgba(17,20,20,0.085)] bg-[#F5F3EE] text-[#555A58]">
@@ -456,7 +459,7 @@ export function WeeklyCalendarCard({
 
                       <button
                         type="button"
-                        onClick={() => onQuickLogExercise(ex.name, ex.category)}
+                        onClick={() => onQuickLogExercise(ex.name, ex.category, ex.trackingType)}
                         aria-label={`Log ${ex.name}`}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] text-[#555A58] active:bg-[#EFEDE7]"
                       >

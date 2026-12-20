@@ -1,10 +1,22 @@
-import type { MuscleGroup, WorkoutSession, WorkoutSet, WorkoutTemplateExercise } from "../types";
-import { getCardioInclineMeta, isCardioExercise } from "./exercises";
+import type {
+  ExerciseTrackingType,
+  MuscleGroup,
+  WorkoutExercise,
+  WorkoutSession,
+  WorkoutSet,
+  WorkoutTemplateExercise,
+} from "../types";
+import {
+  getCardioInclineMeta,
+  isCardioExercise,
+  resolveExerciseTrackingType,
+} from "./exercises";
 import { round1 } from "./macros";
 
 export const COMMON_EXERCISES = [
   "Bench Press",
   "Back Squat",
+  "Goblet Squat",
   "Romanian Deadlift",
   "Overhead Press",
   "Barbell Row",
@@ -13,8 +25,7 @@ export const COMMON_EXERCISES = [
   "Leg Press",
   "Pull-Ups",
   "Bulgarian Split Squat",
-  "Cable Row",
-  "Lateral Raises",
+  "Kettlebell Swings",
 ];
 
 export function estimate1RM(weightKg: number, reps: number): number {
@@ -36,6 +47,26 @@ export function isValidCardioSet(s: WorkoutSet): boolean {
     (s.incline ?? 0) > 0 ||
     (s.intensity ?? 0) > 0
   );
+}
+
+export function isValidTimedSet(s: WorkoutSet): boolean {
+  return (s.durationSec ?? 0) > 0 || (s.durationMin ?? 0) > 0;
+}
+
+export function formatDurationCompact(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return "0s";
+  if (sec >= 60 && sec % 60 === 0) return `${Math.round(sec / 60)}m`;
+  if (sec >= 90) return `${round1(sec / 60)}m`;
+  return `${Math.round(sec)}s`;
+}
+
+export function formatTimedSetSummary(set: WorkoutSet): string {
+  const parts: string[] = [];
+  const sec = set.durationSec ?? (set.durationMin ? Math.round(set.durationMin * 60) : 0);
+  if (sec > 0) parts.push(formatDurationCompact(sec));
+  if (set.weightKg > 0) parts.push(`${round1(set.weightKg)} kg`);
+  if (set.intensity && set.intensity > 0) parts.push(`RPE ${Math.round(set.intensity)}`);
+  return parts.join(" · ");
 }
 
 export function formatCardioSetSummary(set: WorkoutSet, exerciseName: string): string {
@@ -78,6 +109,131 @@ export function formatCardioTarget(ex: WorkoutTemplateExercise): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+export function formatExerciseCompactSummary(
+  ex: WorkoutExercise,
+  customTypes?: Record<string, ExerciseTrackingType>
+): string {
+  const type = resolveExerciseTrackingType(ex, customTypes);
+
+  if (type === "cardio") {
+    const valid = ex.sets.filter(isValidCardioSet);
+    if (valid.length === 0) return `${ex.sets.length} interval${ex.sets.length === 1 ? "" : "s"}`;
+    if (valid.length === 1) return formatCardioSetSummary(valid[0], ex.name);
+    const totalMin = round1(valid.reduce((acc, s) => acc + (s.durationMin ?? 0), 0));
+    return totalMin > 0
+      ? `${valid.length} intervals · ${totalMin}m`
+      : `${valid.length} intervals`;
+  }
+
+  if (type === "timed") {
+    const valid = ex.sets.filter(isValidTimedSet);
+    if (valid.length === 0) return `${ex.sets.length} interval${ex.sets.length === 1 ? "" : "s"}`;
+    const firstSec = valid[0].durationSec ?? Math.round((valid[0].durationMin ?? 0) * 60);
+    const allSame = valid.every(
+      (s) => (s.durationSec ?? Math.round((s.durationMin ?? 0) * 60)) === firstSec
+    );
+    const maxW = Math.max(0, ...valid.map((s) => s.weightKg));
+    const timePart = allSame
+      ? `${valid.length}×${formatDurationCompact(firstSec)}`
+      : `${valid.length} intervals · ${formatDurationCompact(
+          valid.reduce((acc, s) => acc + (s.durationSec ?? Math.round((s.durationMin ?? 0) * 60)), 0)
+        )}`;
+    return maxW > 0 ? `${timePart} · ${round1(maxW)} kg` : timePart;
+  }
+
+  if (type === "bodyweight") {
+    const valid = ex.sets.filter((s) => s.reps > 0);
+    if (valid.length === 0) return `${ex.sets.length} set${ex.sets.length === 1 ? "" : "s"} · Own wt`;
+    const allSameReps = valid.every((s) => s.reps === valid[0].reps);
+    const repsPart = allSameReps
+      ? `${valid.length}×${valid[0].reps}`
+      : `${valid.length} sets`;
+    const maxW = Math.max(0, ...valid.map((s) => s.weightKg));
+    return maxW > 0 ? `${repsPart} · +${round1(maxW)} kg` : `${repsPart} · Own wt`;
+  }
+
+  // weighted
+  const valid = ex.sets.filter((s) => s.weightKg > 0 && s.reps > 0);
+  if (valid.length === 0) return `${ex.sets.length} set${ex.sets.length === 1 ? "" : "s"}`;
+  const allSameReps = valid.every((s) => s.reps === valid[0].reps);
+  const maxW = Math.max(...valid.map((s) => s.weightKg));
+  const repsPart = allSameReps ? `${valid.length}×${valid[0].reps}` : `${valid.length} sets`;
+  return `${repsPart} · ${round1(maxW)} kg`;
+}
+
+export interface SessionSummary {
+  exerciseCount: number;
+  completedExerciseCount: number;
+  totalSets: number;
+  totalVolumeKg: number;
+  cardioMinutes: number;
+  intervalMinutes: number;
+  totalTimedMinutes: number;
+}
+
+export function computeSessionSummary(
+  session: WorkoutSession,
+  customTypes?: Record<string, ExerciseTrackingType>
+): SessionSummary {
+  let completedExerciseCount = 0;
+  let totalSets = 0;
+  let totalVolumeKg = 0;
+  let cardioMinutes = 0;
+  let intervalSeconds = 0;
+
+  for (const ex of session.exercises) {
+    const type = resolveExerciseTrackingType(ex, customTypes);
+    if (ex.completed || (ex.sets.length > 0 && ex.sets.every((s) => s.completed))) {
+      completedExerciseCount += 1;
+    }
+
+    if (type === "cardio") {
+      for (const s of ex.sets) {
+        if (isValidCardioSet(s)) {
+          totalSets += 1;
+          if (s.durationMin && s.durationMin > 0) cardioMinutes += s.durationMin;
+        }
+      }
+    } else if (type === "timed") {
+      for (const s of ex.sets) {
+        if (isValidTimedSet(s)) {
+          totalSets += 1;
+          intervalSeconds += s.durationSec ?? Math.round((s.durationMin ?? 0) * 60);
+        }
+      }
+    } else if (type === "bodyweight") {
+      for (const s of ex.sets) {
+        if (s.reps > 0) {
+          totalSets += 1;
+          if (s.weightKg > 0) {
+            totalVolumeKg += s.weightKg * s.reps;
+          }
+        }
+      }
+    } else {
+      for (const s of ex.sets) {
+        if (s.weightKg > 0 && s.reps > 0) {
+          totalSets += 1;
+          totalVolumeKg += s.weightKg * s.reps;
+        }
+      }
+    }
+  }
+
+  const intervalMinutes = round1(intervalSeconds / 60);
+  const roundedCardio = round1(cardioMinutes);
+
+  return {
+    exerciseCount: session.exercises.length,
+    completedExerciseCount,
+    totalSets,
+    totalVolumeKg: Math.round(totalVolumeKg),
+    cardioMinutes: roundedCardio,
+    intervalMinutes,
+    totalTimedMinutes: round1(roundedCardio + intervalMinutes),
+  };
+}
+
 export interface PreviousExerciseRef {
   date: string;
   sets: WorkoutSet[];
@@ -87,7 +243,8 @@ export function getPreviousExerciseSession(
   workouts: WorkoutSession[],
   exerciseName: string,
   beforeDate: string,
-  category?: MuscleGroup
+  category?: MuscleGroup,
+  trackingType?: ExerciseTrackingType
 ): PreviousExerciseRef | null {
   const target = normalizeExerciseName(exerciseName);
   if (!target) return null;
@@ -99,10 +256,19 @@ export function getPreviousExerciseSession(
   for (const session of matching) {
     const ex = session.exercises.find((e) => normalizeExerciseName(e.name) === target);
     if (ex) {
-      const cardio = isCardioExercise(ex.name, category ?? ex.category);
-      const validSets = cardio
-        ? ex.sets.filter(isValidCardioSet)
-        : ex.sets.filter((s) => s.weightKg > 0 && s.reps > 0);
+      const resolved = trackingType ?? resolveExerciseTrackingType({
+        name: ex.name,
+        category: category ?? ex.category,
+        trackingType: ex.trackingType,
+      });
+      const validSets =
+        resolved === "cardio"
+          ? ex.sets.filter(isValidCardioSet)
+          : resolved === "timed"
+            ? ex.sets.filter(isValidTimedSet)
+            : resolved === "bodyweight"
+              ? ex.sets.filter((s) => s.reps > 0)
+              : ex.sets.filter((s) => s.weightKg > 0 && s.reps > 0);
       if (validSets.length > 0) {
         return { date: session.date, sets: validSets };
       }
@@ -132,11 +298,11 @@ export function getExerciseHistory(
   const sorted = [...workouts].sort((a, b) => a.date.localeCompare(b.date));
 
   for (const session of sorted) {
-    const matchingExercises = session.exercises.filter(
-      (e) =>
-        normalizeExerciseName(e.name) === target &&
-        !isCardioExercise(e.name, e.category)
-    );
+    const matchingExercises = session.exercises.filter((e) => {
+      if (normalizeExerciseName(e.name) !== target) return false;
+      const t = resolveExerciseTrackingType(e);
+      return t !== "cardio" && t !== "timed";
+    });
     const sets = matchingExercises.flatMap((e) =>
       e.sets.filter((s) => s.weightKg > 0 && s.reps > 0)
     );
@@ -198,7 +364,10 @@ export function getLoggedExerciseNames(workouts: WorkoutSession[]): string[] {
   const sorted = [...workouts].sort((a, b) => b.date.localeCompare(a.date));
   for (const w of sorted) {
     for (const ex of w.exercises) {
-      if (isCardioExercise(ex.name, ex.category)) continue;
+      const t = resolveExerciseTrackingType(ex);
+      if (t === "cardio" || t === "timed") continue;
+      // Only include exercises that have at least one weighted set (weightKg > 0 && reps > 0)
+      if (!ex.sets.some((s) => s.weightKg > 0 && s.reps > 0)) continue;
       const key = normalizeExerciseName(ex.name);
       if (key && !map.has(key)) {
         map.set(key, ex.name.trim());

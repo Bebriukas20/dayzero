@@ -1,5 +1,19 @@
 # Build Log — Kcal & Lift PWA
 
+## 2026-12-20 — v3.2 Complete Exercise, Finish Training, 152-Exercise Library, Bodyweight & Kettlebell Intervals, Collapsible Day List
+
+- **Exercise library & tracking modes (`ask-vyxu4f`):**
+  - Expanded `EXERCISE_LIBRARY` in `src/lib/exercises.ts` from 81 to **152 real exercises** across all 10 groups, including OG lifting classics (Goblet Squat, Sumo Squat, Pendlay Row, Meadows Row, JM Press, Zottman Curl, Nordic Hamstring Curl), bodyweight moves (Diamond Push-Ups, Inverted Row, Bicycle Crunch, V-Ups, Toe-to-Bar, Ramp / Hill Jumps), timed holds (Plank, Side Plank, Hollow Body Hold, Dead Hang), and Kettlebell / Fight S&C moves (Kettlebell Swings, Kettlebell Clean & Press, Kettlebell Snatch, Kettlebell Thrusters, Turkish Get-Up, Farmer's Walk, Shadowboxing, Bear Crawl, Wall Balls).
+  - Added explicit `ExerciseTrackingType` (`'weighted' | 'bodyweight' | 'timed' | 'cardio'`) with smart inference (`inferTrackingType`, `resolveExerciseTrackingType`) and persisted `customExerciseTypes` in `StorageAdapter` + JSON backup export/import.
+  - **Bodyweight ("Own weight") cards:** Show a clean `Own wt` pill + `REPS` column (no empty `KG` input) plus a 1-tap `+kg` toggle in the header for weighted vests/belts.
+  - **Custom exercise creation:** Typing any custom exercise name (e.g. `"Fast jumps on ramp"`) in `ExercisePickerPanel` shows 1-tap tracking-type chips (`Weighted (kg)` · `Own weight` · `Time / Interval` · `Cardio`) with smart auto-selection and persistent storage.
+  - **Kettlebell & Interval time logging:** Added timed interval cards (`# | SEC/MIN | KG (OPT) | RPE | ✓`) with a `sec | min` unit toggle and a compact `Reps | Time` toggle on Kettlebell & interval-friendly cards. Excluded pure bodyweight, timed, and cardio sets from lifting volume, 1RM, and PRs while counting timed + cardio minutes in session & monthly totals.
+- **Complete Exercise, Finish Training & Collapsible Day List (`ask-vyxu4f` + `ask-d7s2xv`):**
+  - Added a crisp `Done` toggle inside every exercise card (marks `exercise.completed = true`, ticks all rows completed, syncs with today's Accordion Day Plan, and collapses the card to a 1-line sage `✓` summary row); tapping any card header or collapsed row also collapses/expands individually.
+  - Added a collapsible `Today's Workout (N)` dropdown bar above today's logged exercises to minimize/expand the entire day's list in 1 tap.
+  - Added `Finish Training` at the bottom of the daily Gym log (`session.completed = true`, persisted in `StorageAdapter`): auto-collapses the entire exercise list into a sage **Training Complete ✓** summary dropdown (exercises, sets, volume, time) with 1-tap `Show Exercises` and `Edit Workout`.
+- **Verification:** `npx tsc --noEmit`, `npm test` (13 files, 52/52 passing), `npm run build`, and Playwright E2E `e2e/v32_gym_upgrades.py` at `375×667` & `390×844` (local + live) all green with zero horizontal overflow and `16px` inputs.
+
 ## 2026-12-20 — v3.1 Cardio-Native Gym Log, Saved Workouts, Day Plan & Monthly Totals
 
 - **Cardio detection & backward-compatible data model (`ask-s2ixun`):**

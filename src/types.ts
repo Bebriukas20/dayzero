@@ -50,11 +50,15 @@ export type MuscleGroup =
   | "fight"
   | "cardio";
 
+export type ExerciseTrackingType = "weighted" | "bodyweight" | "timed" | "cardio";
+
 export interface WorkoutSet {
   id: string;
   weightKg: number;
   reps: number;
   completed?: boolean;
+  /** Timed / interval duration in seconds (for timed/kettlebell interval exercises) */
+  durationSec?: number;
   /** Cardio-native fields (used when exercise is Cardio; backward-compatible) */
   durationMin?: number;
   speedKmh?: number;
@@ -66,6 +70,12 @@ export interface WorkoutExercise {
   id: string;
   name: string;
   category?: MuscleGroup;
+  trackingType?: ExerciseTrackingType;
+  completed?: boolean;
+  /** Optional +kg toggle for bodyweight exercises (weight belt / vest) */
+  addedWeight?: boolean;
+  /** Display unit for timed/interval exercises (stored in durationSec) */
+  durationUnit?: "sec" | "min";
   sets: WorkoutSet[];
 }
 
@@ -74,6 +84,8 @@ export interface WorkoutSession {
   date: string; // YYYY-MM-DD
   notes?: string;
   exercises: WorkoutExercise[];
+  completed?: boolean;
+  completedAt?: string;
   updatedAt: string;
 }
 
@@ -83,8 +95,11 @@ export interface WorkoutTemplateExercise {
   id: string;
   name: string;
   category?: MuscleGroup;
+  trackingType?: ExerciseTrackingType;
   targetSets?: number;
   targetReps?: string;
+  /** Timed / interval template target in seconds */
+  targetDurationSec?: number;
   /** Cardio-native template targets */
   targetMinutes?: number;
   targetSpeedKmh?: number;
@@ -171,6 +186,8 @@ export interface AppData {
   completedPlanExercises?: Record<string, string[]>;
   /** Per-date plans from the Month planner; override the weekly schedule. */
   datePlans?: Record<string, DatePlan[]>;
+  /** Persisted tracking types for custom exercises (keyed by normalized name). */
+  customExerciseTypes?: Record<string, ExerciseTrackingType>;
 }
 
 export interface LabelScanResult {

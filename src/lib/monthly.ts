@@ -9,7 +9,7 @@ import type {
   WorkoutSession,
 } from "../types";
 import { toDateKey } from "./date";
-import { isCardioExercise } from "./exercises";
+import { resolveExerciseTrackingType } from "./exercises";
 import { estimate1RM, normalizeExerciseName } from "./gym";
 import { round1, sumDailyMacros } from "./macros";
 import { FIGHT_ACTIVITIES, resolveDayTargets } from "./planner";
@@ -153,10 +153,32 @@ export function computeMonthlySummary(
     if (wk) {
       gymSessions += 1;
       for (const ex of wk.exercises) {
-        if (isCardioExercise(ex.name, ex.category)) {
+        const type = resolveExerciseTrackingType(ex, data.customExerciseTypes);
+        if (type === "cardio") {
           for (const s of ex.sets) {
             if (s.durationMin && s.durationMin > 0) {
               gymCardioMinutes += s.durationMin;
+            }
+          }
+          continue;
+        }
+        if (type === "timed") {
+          for (const s of ex.sets) {
+            const sec = s.durationSec ?? Math.round((s.durationMin ?? 0) * 60);
+            if (sec > 0) {
+              totalSets += 1;
+              gymCardioMinutes += sec / 60;
+            }
+          }
+          continue;
+        }
+        if (type === "bodyweight") {
+          for (const s of ex.sets) {
+            if (s.reps > 0) {
+              totalSets += 1;
+              if (s.weightKg > 0) {
+                totalVolumeKg += s.weightKg * s.reps;
+              }
             }
           }
           continue;
@@ -235,7 +257,8 @@ export function computeMonthlySummary(
   for (const w of sortedWorkouts) {
     if (w.date > `${monthKey}-31`) continue;
     for (const ex of w.exercises) {
-      if (isCardioExercise(ex.name, ex.category)) continue;
+      const t = resolveExerciseTrackingType(ex, data.customExerciseTypes);
+      if (t === "cardio" || t === "timed") continue;
       const key = normalizeExerciseName(ex.name);
       if (!key) continue;
       let maxW = 0;

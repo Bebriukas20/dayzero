@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import type { MuscleGroup, WorkoutTemplate, WorkoutTemplateExercise } from "../types";
+import type { ExerciseTrackingType, MuscleGroup, WorkoutTemplate, WorkoutTemplateExercise } from "../types";
 import { makeId } from "../lib/date";
 import {
   getCardioInclineMeta,
   getMuscleGroupForExercise,
   isCardioExercise,
+  resolveExerciseTrackingType,
 } from "../lib/exercises";
 import { formatCardioTarget } from "../lib/gym";
 import { parseNum } from "../lib/macros";
@@ -14,6 +15,8 @@ import { MuscleIcon } from "./MuscleIcon";
 
 interface WorkoutTemplatesModalProps {
   templates: WorkoutTemplate[];
+  customExerciseTypes?: Record<string, ExerciseTrackingType>;
+  onSaveCustomExerciseType?: (exerciseName: string, type: ExerciseTrackingType) => void;
   onClose: () => void;
   onSaveTemplate: (template: WorkoutTemplate) => void;
   onDeleteTemplate: (templateId: string) => void;
@@ -23,8 +26,10 @@ interface DraftExercise {
   id: string;
   name: string;
   category?: MuscleGroup;
+  trackingType?: ExerciseTrackingType;
   setsText: string;
   repsText: string;
+  durationSecText: string;
   minutesText: string;
   speedText: string;
   inclineText: string;
@@ -33,6 +38,8 @@ interface DraftExercise {
 
 export function WorkoutTemplatesModal({
   templates,
+  customExerciseTypes,
+  onSaveCustomExerciseType,
   onClose,
   onSaveTemplate,
   onDeleteTemplate,
@@ -55,8 +62,10 @@ export function WorkoutTemplatesModal({
         id: e.id,
         name: e.name,
         category: e.category,
+        trackingType: e.trackingType,
         setsText: e.targetSets ? String(e.targetSets) : "3",
         repsText: e.targetReps ?? "8-10",
+        durationSecText: e.targetDurationSec ? String(e.targetDurationSec) : "45",
         minutesText: e.targetMinutes ? String(e.targetMinutes) : "20",
         speedText: e.targetSpeedKmh ? String(e.targetSpeedKmh) : "",
         inclineText: e.targetIncline ? String(e.targetIncline) : "",
@@ -65,18 +74,31 @@ export function WorkoutTemplatesModal({
     );
   }
 
-  function addDraftExercise(exName: string, category?: MuscleGroup) {
+  function addDraftExercise(
+    exName: string,
+    category?: MuscleGroup,
+    trackingType?: ExerciseTrackingType
+  ) {
     const clean = exName.trim();
     if (!clean) return;
-    const cardio = isCardioExercise(clean, category);
+    const resolvedType = resolveExerciseTrackingType(
+      { name: clean, category, trackingType },
+      customExerciseTypes
+    );
+    if (trackingType && onSaveCustomExerciseType) {
+      onSaveCustomExerciseType(clean, trackingType);
+    }
+    const cardio = resolvedType === "cardio";
     setExercises((prev) => [
       ...prev,
       {
         id: makeId("tex"),
         name: clean,
         ...(cardio ? { category: "cardio" as MuscleGroup } : {}),
+        trackingType: resolvedType,
         setsText: "3",
         repsText: "8-10",
+        durationSecText: "45",
         minutesText: "20",
         speedText: "",
         inclineText: "",
@@ -114,9 +136,21 @@ export function WorkoutTemplatesModal({
           };
         }
         const sets = Math.round(parseNum(ex.setsText) || 0);
+        const resolvedType = resolveExerciseTrackingType(ex, customExerciseTypes);
+        if (resolvedType === "timed") {
+          const sec = Math.round(parseNum(ex.durationSecText) || 0);
+          return {
+            id: ex.id,
+            name: ex.name.trim(),
+            trackingType: "timed" as ExerciseTrackingType,
+            targetSets: sets > 0 ? sets : undefined,
+            targetDurationSec: sec > 0 ? sec : undefined,
+          };
+        }
         return {
           id: ex.id,
           name: ex.name.trim(),
+          ...(ex.trackingType ? { trackingType: ex.trackingType } : {}),
           targetSets: sets > 0 ? sets : undefined,
           targetReps: ex.repsText.trim() || undefined,
         };
@@ -411,7 +445,7 @@ export function WorkoutTemplatesModal({
               <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[#5A6260]">
                 Add Exercises
               </div>
-              <ExercisePickerPanel onPick={addDraftExercise} />
+              <ExercisePickerPanel customExerciseTypes={customExerciseTypes} onPick={addDraftExercise} />
             </div>
 
             <div className="sticky bottom-0 -mx-4 bg-white px-4 pt-2 pb-1">

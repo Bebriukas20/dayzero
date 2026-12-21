@@ -121,3 +121,9 @@
 - Body Profile: weight, height, age (blank = 30), sex, activity (default Moderate). "Calculate targets" uses Mifflin-St Jeor TDEE: Cut -500 (min 1200), Maintain, Bulk +300; Custom uses TDEE with Maintain split; Off Day 200 kcal lower.
 - AI coach prompt now includes goal, weight and height.
 - New src/lib/nutrition.ts + v35 tests (68 total pass).
+
+## v3.6 — 21 Dec 2026: unit / piece food logging
+- wholeFoods: optional unitLabel / gramsPerUnit / defaultUnits; 79 countable foods (eggs, fruit, bread slices, crispbread, wraps, pita, bagel, rice cakes, pancakes, waffles, potatoes, scoops, bacon, sausages, fish cakes, drumsticks, wings, fillets, cheese/ham slices, tbsp spreads/oils/sauces).
+- + Add Food: g | eggs/slices/pcs toggle, 1-4 quick chips, editable g / pc (works for any food), live "3 eggs (165g)" preview, logs as "Boiled Egg (3 eggs)" with the gram total. Countable foods open in pieces; tbsp items and meat stay in grams. "3 eggs" in the name field pre-sets the count. Preview hides macros in Calories-Only Mode.
+- Search tolerates plurals (eggs, bananas, tomatoes).
+- Removed stale e2e/meal_photo.py. New tests: src/lib/__tests__/v36.test.ts.

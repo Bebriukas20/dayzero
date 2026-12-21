@@ -11,7 +11,15 @@ import {
 } from "lucide-react";
 import type { FoodItem } from "../types";
 import { calcMacrosForGrams, round1, parseNum } from "../lib/macros";
-import { parseFoodQueryWithGrams, searchWholeFoods, type WholeFoodEntry } from "../lib/wholeFoods";
+import {
+  defaultsToPieces,
+  parseFoodQueryWithGrams,
+  parseFoodQueryWithUnits,
+  pluralizeUnit,
+  searchWholeFoods,
+  unitsToGrams,
+  type WholeFoodEntry,
+} from "../lib/wholeFoods";
 import { searchOpenFoodFacts, type OffParsedProduct } from "../lib/openFoodFacts";
 import { lookupFoodMacrosWithAI } from "../lib/gemini";
 import { ConfirmFoodSheet, type ConfirmFoodDraft } from "./ConfirmFoodSheet";
@@ -19,6 +27,7 @@ import { ConfirmFoodSheet, type ConfirmFoodDraft } from "./ConfirmFoodSheet";
 interface FoodAddModalProps {
   savedFoods: FoodItem[];
   geminiApiKey?: string;
+  caloriesOnly?: boolean;
   onOpenSettings?: () => void;
   onClose: () => void;
   onLogFood: (draft: ConfirmFoodDraft & { saveToLibrary: boolean }) => void;
@@ -27,6 +36,7 @@ interface FoodAddModalProps {
 export function FoodAddModal({
   savedFoods,
   geminiApiKey = "",
+  caloriesOnly = false,
   onOpenSettings,
   onClose,
   onLogFood,
@@ -44,6 +54,13 @@ export function FoodAddModal({
   const [fat, setFat] = useState("");
   const [grams, setGrams] = useState("100");
   const [saveToLibrary, setSaveToLibrary] = useState(true);
+  // Unit / piece logging
+  const [unitMode, setUnitMode] = useState<"g" | "pcs">("g");
+  const [units, setUnits] = useState("1");
+  const [gPerUnit, setGPerUnit] = useState("100");
+  const [unitLabel, setUnitLabel] = useState<string | null>(null);
+  const [builtInUnit, setBuiltInUnit] = useState(false);
+  const [pendingUnits, setPendingUnits] = useState<number | null>(null);
   const [autoFillSource, setAutoFillSource] = useState<string | null>(null);
 
   // Open Food Facts database lookup state
@@ -83,6 +100,26 @@ export function FoodAddModal({
     if (parsed.grams !== null) {
       setGrams(String(parsed.grams));
     }
+    setPendingUnits(parseFoodQueryWithUnits(val).units);
+    setUnitLabel(null);
+    setBuiltInUnit(false);
+  }
+
+  const unitsNum = Math.max(0, parseNum(units) || 0);
+  const effectiveGrams = unitMode === "pcs" ? unitsToGrams(units, gPerUnit) : Math.max(0, parseNum(grams) || 0);
+  const unitWord = pluralizeUnit(unitLabel ?? "pc", unitsNum);
+  const unitToggleLabel = unitLabel ? pluralizeUnit(unitLabel, 2) : "pcs";
+
+  function switchUnitMode(next: "g" | "pcs") {
+    if (next === unitMode) return;
+    if (next === "pcs") {
+      if (!builtInUnit) setGPerUnit(String(Math.max(1, parseNum(grams) || 100)));
+      if (!(parseNum(units) > 0)) setUnits("1");
+    } else {
+      const g = unitsToGrams(units, gPerUnit);
+      if (g > 0) setGrams(String(g));
+    }
+    setUnitMode(next);
   }
 
   function applyWholeFood(item: WholeFoodEntry) {
@@ -95,7 +132,22 @@ export function FoodAddModal({
     setFat(String(item.fatPer100g));
     if (parsed.grams !== null) {
       setGrams(String(parsed.grams));
+    } else {
+      setGrams(String(item.defaultGrams));
     }
+    if (item.unitLabel && item.gramsPerUnit) {
+      setUnitLabel(item.unitLabel);
+      setBuiltInUnit(true);
+      setGPerUnit(String(item.gramsPerUnit));
+      setUnits(String(pendingUnits ?? item.defaultUnits ?? 1));
+      setUnitMode(parsed.grams === null && (pendingUnits !== null || defaultsToPieces(item)) ? "pcs" : "g");
+    } else {
+      setUnitLabel(null);
+      setBuiltInUnit(false);
+      setGPerUnit(String(item.defaultGrams || 100));
+      setUnitMode("g");
+    }
+    setPendingUnits(null);
     setAutoFillSource("Built-in database");
     setDbResults([]);
     setDbSearched(false);
@@ -173,14 +225,15 @@ export function FoodAddModal({
 
   function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const portionGrams = Math.max(1, parseNum(grams) || 100);
+    const portionGrams = unitMode === "pcs" ? Math.max(1, effectiveGrams || 1) : Math.max(1, parseNum(grams) || 100);
     const rawKcal = Math.max(0, parseNum(kcal) || 0);
     const rawP = Math.max(0, parseNum(protein) || 0);
     const rawC = Math.max(0, parseNum(carbs) || 0);
     const rawF = Math.max(0, parseNum(fat) || 0);
 
     const factor = basis === "serving" ? 100 / portionGrams : 1;
-    const cleanName = parsedName.query || name.trim();
+    const baseName = parseFoodQueryWithUnits(parsedName.query || name.trim()).query || name.trim();
+    const cleanName = unitMode === "pcs" && unitsNum > 0 ? `${baseName} (${+unitsNum.toFixed(2)} ${unitWord})` : baseName;
     onLogFood({
       name: cleanName,
       kcalPer100g: Math.round(rawKcal * factor),
@@ -195,7 +248,7 @@ export function FoodAddModal({
   }
 
   const manualPreview = useMemo(() => {
-    const g = Math.max(0, parseNum(grams) || 0);
+    const g = effectiveGrams;
     if (basis === "serving") {
       return {
         kcal: Math.round(Math.max(0, parseNum(kcal) || 0)),
@@ -213,7 +266,7 @@ export function FoodAddModal({
       },
       g
     );
-  }, [basis, kcal, protein, carbs, fat, grams]);
+  }, [basis, kcal, protein, carbs, fat, effectiveGrams]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
@@ -348,19 +401,78 @@ export function FoodAddModal({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#555A58]">
-                        Grams (g)
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        required
-                        value={grams}
-                        onChange={(e) => setGrams(e.target.value)}
-                        className="w-full rounded-[10px] border border-[rgba(17,20,20,0.14)] bg-[#F5F3EE] px-2.5 py-2 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:bg-white focus:outline-none"
-                      />
+                      <div
+                        data-testid="unit-toggle"
+                        className="mb-1 grid grid-cols-2 rounded-[7px] bg-[#E9E6DF] p-[2px] text-[11px]"
+                      >
+                        {(["g", "pcs"] as const).map((u) => (
+                          <button
+                            key={u}
+                            type="button"
+                            onClick={() => switchUnitMode(u)}
+                            className={`truncate rounded-[5px] px-1 leading-[15px] ${
+                              unitMode === u ? "bg-white font-semibold text-[#111414]" : "font-medium text-[#555A58]"
+                            }`}
+                          >
+                            {u === "g" ? "g" : unitToggleLabel}
+                          </button>
+                        ))}
+                      </div>
+                      {unitMode === "g" ? (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          required
+                          aria-label="Grams"
+                          value={grams}
+                          onChange={(e) => setGrams(e.target.value)}
+                          className="w-full rounded-[10px] border border-[rgba(17,20,20,0.14)] bg-[#F5F3EE] px-2.5 py-2 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:bg-white focus:outline-none"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          required
+                          aria-label="Pieces"
+                          data-testid="units-input"
+                          value={units}
+                          onChange={(e) => setUnits(e.target.value)}
+                          className="w-full rounded-[10px] border border-[#E85D26] bg-white px-2.5 py-2 text-center font-mono-num font-semibold text-[#111414] focus:outline-none"
+                        />
+                      )}
                     </div>
                   </div>
+
+                  {unitMode === "pcs" && (
+                    <div data-testid="unit-row" className="flex flex-wrap items-center gap-1.5">
+                      {[1, 2, 3, 4].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          data-testid={`unit-chip-${n}`}
+                          onClick={() => setUnits(String(n))}
+                          className={`h-9 w-10 rounded-[9px] border font-mono-num text-sm font-semibold ${
+                            unitsNum === n
+                              ? "border-[#111414] bg-[#111414] text-[#F5F3EE]"
+                              : "border-[rgba(17,20,20,0.12)] bg-white text-[#111414]"
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                      <label className="ml-auto flex items-center gap-1.5 text-[11px] font-medium text-[#555A58]">
+                        g / {unitLabel ?? "pc"}
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          data-testid="g-per-unit"
+                          value={gPerUnit}
+                          onChange={(e) => setGPerUnit(e.target.value)}
+                          className="w-16 rounded-[8px] border border-[rgba(17,20,20,0.12)] bg-[#F5F3EE] px-2 py-1.5 text-center font-mono-num font-semibold text-[#111414] focus:border-[#111414] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+                    </div>
+                  )}
 
                   {/* Instant Built-In Whole-Food Matches */}
                   {wholeFoodMatches.length > 0 && (
@@ -589,10 +701,14 @@ export function FoodAddModal({
                     className="flex items-center justify-between rounded-[10px] bg-[#111414] px-3 py-2.5 text-[#F5F3EE]"
                   >
                     <span className="font-mono-num text-xs text-[#8A8F8D]">
-                      {Math.max(0, parseNum(grams) || 0)}g portion
+                      {unitMode === "pcs"
+                        ? `${+unitsNum.toFixed(2)} ${unitWord} (${+effectiveGrams.toFixed(1)}g)`
+                        : `${effectiveGrams}g portion`}
                     </span>
                     <span className="font-mono-num text-xs font-semibold">
-                      {manualPreview.kcal} kcal · P {manualPreview.protein}g · C {manualPreview.carbs}g · F {manualPreview.fat}g
+                      {manualPreview.kcal} kcal
+                      {!caloriesOnly &&
+                        ` · P ${manualPreview.protein}g · C ${manualPreview.carbs}g · F ${manualPreview.fat}g`}
                     </span>
                   </div>
 

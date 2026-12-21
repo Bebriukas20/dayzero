@@ -10,6 +10,12 @@ export interface WholeFoodEntry {
   carbsPer100g: number;
   fatPer100g: number;
   defaultGrams: number;
+  /** Singular natural unit, e.g. "egg", "slice", "scoop", "tbsp". */
+  unitLabel?: string;
+  /** Grams in one unit. */
+  gramsPerUnit?: number;
+  /** Sensible default count when logging in units. */
+  defaultUnits?: number;
 }
 
 const BASE_WHOLE_FOODS: WholeFoodEntry[] = [
@@ -414,7 +420,78 @@ function mergeFoods(base: WholeFoodEntry[], extra: WholeFoodEntry[]): WholeFoodE
   return out;
 }
 
-export const WHOLE_FOODS: WholeFoodEntry[] = mergeFoods(BASE_WHOLE_FOODS, EXTRA_WHOLE_FOODS);
+/** id -> [unitLabel, gramsPerUnit, defaultUnits] for naturally countable foods. */
+const UNIT_META: Record<string, [string, number, number]> = {
+  "eggs-whole": ["egg", 55, 2], "egg-boiled": ["egg", 55, 2], "egg-fried": ["egg", 55, 2],
+  "egg-whites": ["egg white", 33, 3], "egg-yolk": ["yolk", 17, 2],
+  "whey-protein": ["scoop", 30, 1], casein: ["scoop", 30, 1],
+  banana: ["banana", 118, 1], apple: ["apple", 180, 1], orange: ["orange", 140, 1], pear: ["pear", 175, 1],
+  kiwi: ["kiwi", 70, 1], clementine: ["clementine", 75, 2], peach: ["peach", 150, 1], avocado: ["avocado", 150, 1],
+  dates: ["date", 8, 3], tomato: ["tomato", 120, 1], "cherry-tomato": ["piece", 17, 5],
+  potatoes: ["potato", 150, 1], "potato-raw": ["potato", 150, 1], "potato-boiled": ["potato", 150, 1], "potato-baked": ["potato", 150, 1],
+  "sweet-potato": ["potato", 180, 1], "sweet-potato-raw": ["potato", 180, 1], "sweet-potato-baked": ["potato", 180, 1],
+  "whole-grain-bread": ["slice", 38, 2], "wholegrain-bread": ["slice", 38, 2], sourdough: ["slice", 40, 2],
+  "white-bread": ["slice", 35, 2], "rye-bread": ["slice", 35, 2], crispbread: ["slice", 15, 2],
+  "tortilla-wheat": ["wrap", 60, 1], "tortilla-ww": ["wrap", 60, 1], pita: ["pita", 60, 1], bagel: ["bagel", 95, 1],
+  "rice-cakes": ["cake", 9, 2], pancakes: ["pancake", 45, 2], waffles: ["waffle", 65, 1],
+  "bacon-raw": ["strip", 15, 3], "bacon-crispy": ["strip", 8, 3],
+  "pork-sausage": ["sausage", 60, 2], grillpolse: ["sausage", 60, 2], wienerpolse: ["sausage", 50, 2],
+  "fish-cakes": ["cake", 50, 2], "chicken-drumstick-raw": ["drumstick", 90, 2], "chicken-drumstick-cooked": ["drumstick", 90, 2],
+  "chicken-wings-raw": ["wing", 40, 4], "chicken-wings-cooked": ["wing", 40, 4],
+  "chicken-breast-raw": ["fillet", 170, 1], "chicken-breast-cooked": ["fillet", 130, 1],
+  norvegia: ["slice", 20, 2], jarlsberg: ["slice", 20, 2], cheddar: ["slice", 20, 2], brunost: ["slice", 10, 2],
+  "kokt-skinke": ["slice", 15, 2], spekeskinke: ["slice", 15, 2], salami: ["slice", 10, 3],
+  "olive-oil": ["tbsp", 14, 1], "rapeseed-oil": ["tbsp", 14, 1], "coconut-oil": ["tbsp", 14, 1],
+  butter: ["tbsp", 14, 1], bremykt: ["tbsp", 14, 1], "peanut-butter": ["tbsp", 16, 1], "almond-butter": ["tbsp", 16, 1],
+  tahini: ["tbsp", 15, 1], mayonnaise: ["tbsp", 14, 1], "light-mayo": ["tbsp", 15, 1], ketchup: ["tbsp", 17, 1],
+  mustard: ["tbsp", 15, 1], "soy-sauce": ["tbsp", 16, 1], pesto: ["tbsp", 15, 1], honey: ["tbsp", 21, 1],
+  "maple-syrup": ["tbsp", 20, 1], jam: ["tbsp", 20, 1], hummus: ["tbsp", 15, 2], sugar: ["tbsp", 12, 1],
+  "sweet-chili": ["tbsp", 18, 1], "bbq-sauce": ["tbsp", 17, 1], teriyaki: ["tbsp", 18, 1],
+};
+
+function withUnits(list: WholeFoodEntry[]): WholeFoodEntry[] {
+  return list.map((e) => {
+    const m = UNIT_META[e.id];
+    return m ? { ...e, unitLabel: m[0], gramsPerUnit: m[1], defaultUnits: m[2] } : e;
+  });
+}
+
+export const WHOLE_FOODS: WholeFoodEntry[] = withUnits(mergeFoods(BASE_WHOLE_FOODS, EXTRA_WHOLE_FOODS));
+
+/** Units like tbsp are measures, not things you count; those foods still open in grams. */
+export function defaultsToPieces(e: Pick<WholeFoodEntry, "unitLabel" | "gramsPerUnit">): boolean {
+  return !!e.unitLabel && !!e.gramsPerUnit && e.unitLabel !== "tbsp";
+}
+
+const IRREGULAR: Record<string, string> = { tbsp: "tbsp", potato: "potatoes", tomato: "tomatoes", peach: "peaches", "egg white": "egg whites" };
+
+/** "egg" -> "eggs" (count 1 keeps singular). */
+export function pluralizeUnit(label: string, count: number): string {
+  if (count === 1) return label;
+  if (IRREGULAR[label]) return IRREGULAR[label];
+  if (/[^aeiou]y$/.test(label)) return label.slice(0, -1) + "ies";
+  if (/(s|x|ch|sh)$/.test(label)) return label + "es";
+  return label + "s";
+}
+
+/** Rounded gram total for a unit count; comma decimals accepted. */
+export function unitsToGrams(units: number | string, gramsPerUnit: number | string): number {
+  const u = typeof units === "string" ? parseNum(units) : units;
+  const g = typeof gramsPerUnit === "string" ? parseNum(gramsPerUnit) : gramsPerUnit;
+  if (!Number.isFinite(u) || !Number.isFinite(g) || u <= 0 || g <= 0) return 0;
+  return Math.round(u * g * 10) / 10;
+}
+
+/** "3 eggs" -> { query: "eggs", units: 3 }. Gram amounts ("150g oats") are left alone. */
+export function parseFoodQueryWithUnits(raw: string): { query: string; units: number | null } {
+  const trimmed = raw.trim();
+  const m = trimmed.match(/^(\d+(?:[.,]\d+)?)\s*(?:x\s+)?(.+)$/i);
+  if (m && !/^(g|gr|gram|grams)\b/i.test(m[2])) {
+    const u = parseNum(m[1]);
+    if (Number.isFinite(u) && u > 0 && u <= 50 && /^[a-zæøå]/i.test(m[2])) return { query: m[2].trim(), units: u };
+  }
+  return { query: trimmed, units: null };
+}
 
 /**
  * Parses leading or trailing gram amounts from a food query, e.g.:
@@ -467,9 +544,10 @@ function scoreEntry(entry: WholeFoodEntry, tokens: string[], fullQuery: string):
   let wordHits = 0;
   let nameHits = 0;
   for (const tok of tokens) {
-    if (joined.includes(tok)) matched += 1;
-    if (haystack.some((h) => wordStarts(h, tok))) wordHits += 1;
-    if (wordStarts(name, tok)) nameHits += 1;
+    const forms = tok.length > 3 && tok.endsWith("s") ? [tok, tok.slice(0, -1), tok.endsWith("es") ? tok.slice(0, -2) : tok] : [tok];
+    if (forms.some((f) => joined.includes(f))) matched += 1;
+    if (haystack.some((h) => forms.some((f) => wordStarts(h, f)))) wordHits += 1;
+    if (forms.some((f) => wordStarts(name, f))) nameHits += 1;
   }
   if (base === 0) {
     if (matched === 0) return 0;
@@ -480,7 +558,7 @@ function scoreEntry(entry: WholeFoodEntry, tokens: string[], fullQuery: string):
 }
 
 export function searchWholeFoods(rawQuery: string, limit = 15): WholeFoodEntry[] {
-  const { query } = parseFoodQueryWithGrams(rawQuery);
+  const { query } = parseFoodQueryWithGrams(parseFoodQueryWithUnits(rawQuery).query);
   const clean = query.trim().toLowerCase();
   if (!clean) return [];
   const tokens = clean.split(/\s+/).filter((t) => t.length >= 2 || /\d/.test(t));

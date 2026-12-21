@@ -698,6 +698,7 @@ export function FoodTab({
         <FoodAddModal
           savedFoods={foods}
           geminiApiKey={geminiApiKey}
+          caloriesOnly={caloriesOnly}
           onOpenSettings={onOpenSettings}
           onClose={() => setActiveModal(null)}
           onLogFood={onLogFood}

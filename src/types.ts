@@ -199,6 +199,30 @@ export interface AppData {
   datePlans?: Record<string, DatePlan[]>;
   /** Persisted tracking types for custom exercises (keyed by normalized name). */
   customExerciseTypes?: Record<string, ExerciseTrackingType>;
+  /** Morning weigh-ins, at most one per date (v3.7). */
+  weightLogs?: WeightLog[];
+  /** Optional goal weight in kg (v3.7). */
+  goalWeightKg?: number;
+  /** Optional body measurements in cm (v3.7). */
+  measurementLogs?: MeasurementLog[];
+}
+
+export interface WeightLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  weightKg: number;
+  note?: string;
+}
+
+export type MeasurementKey = "waistCm" | "chestCm" | "armsCm" | "thighsCm";
+
+export interface MeasurementLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  waistCm?: number;
+  chestCm?: number;
+  armsCm?: number;
+  thighsCm?: number;
 }
 
 export interface LabelScanResult {
@@ -221,4 +245,4 @@ export interface CoachSuggestion {
   reason: string;
 }
 
-export type ActiveTab = "food" | "gym" | "month" | "settings";
+export type ActiveTab = "food" | "gym" | "month" | "progress" | "settings";

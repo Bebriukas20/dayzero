@@ -19,6 +19,8 @@ import type {
   WorkoutSession,
   WorkoutTemplate,
   WorkoutTemplateExercise,
+  WeightLog,
+  MeasurementLog,
 } from "../types";
 import { createEmptyWeeklySchedule, WEEKDAYS } from "./planner";
 
@@ -49,6 +51,8 @@ export function createEmptyAppData(): AppData {
     completedPlanExercises: {},
     datePlans: {},
     customExerciseTypes: {},
+    weightLogs: [],
+    measurementLogs: [],
   };
 }
 
@@ -422,6 +426,51 @@ export function validateAppData(raw: unknown): AppData {
     }
   }
 
+  // v3.7 progress tracker. Older backups simply lack these fields.
+  const weightByDate = new Map<string, WeightLog>();
+  if (Array.isArray(obj.weightLogs)) {
+    for (const w of obj.weightLogs) {
+      if (!w || typeof w !== "object") continue;
+      const r = w as Record<string, unknown>;
+      const id = asString(r.id);
+      const date = asString(r.date);
+      const kg = typeof r.weightKg === "number" ? r.weightKg : Number(r.weightKg);
+      if (!id || !DATE_RE.test(date) || !Number.isFinite(kg) || kg <= 0 || kg > 500) continue;
+      const entry: WeightLog = { id, date, weightKg: Math.round(kg * 10) / 10 };
+      if (typeof r.note === "string" && r.note.trim()) entry.note = r.note.trim();
+      weightByDate.set(date, entry); // one per date, last one wins
+    }
+  }
+  const weightLogs = Array.from(weightByDate.values()).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+  const measurementLogs: MeasurementLog[] = Array.isArray(obj.measurementLogs)
+    ? obj.measurementLogs
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+        .map((m) => {
+          const out: MeasurementLog = { id: asString(m.id), date: asString(m.date) };
+          for (const k of ["waistCm", "chestCm", "armsCm", "thighsCm"] as const) {
+            const v = typeof m[k] === "number" ? (m[k] as number) : Number(m[k]);
+            if (m[k] != null && m[k] !== "" && Number.isFinite(v) && v > 0 && v <= 400) {
+              out[k] = Math.round(v * 10) / 10;
+            }
+          }
+          return out;
+        })
+        .filter(
+          (m) =>
+            m.id.length > 0 &&
+            DATE_RE.test(m.date) &&
+            (m.waistCm != null || m.chestCm != null || m.armsCm != null || m.thighsCm != null)
+        )
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    : [];
+
+  const goalRaw = typeof obj.goalWeightKg === "number" ? obj.goalWeightKg : Number(obj.goalWeightKg);
+  const goalWeightKg =
+    obj.goalWeightKg != null && Number.isFinite(goalRaw) && goalRaw > 0 && goalRaw <= 500
+      ? Math.round(goalRaw * 10) / 10
+      : undefined;
+
   const customExerciseTypes: Record<string, ExerciseTrackingType> = {};
   if (obj.customExerciseTypes && typeof obj.customExerciseTypes === "object") {
     for (const [k, v] of Object.entries(obj.customExerciseTypes as Record<string, unknown>)) {
@@ -444,6 +493,9 @@ export function validateAppData(raw: unknown): AppData {
     completedPlanExercises,
     datePlans,
     customExerciseTypes,
+    weightLogs,
+    measurementLogs,
+    ...(goalWeightKg !== undefined ? { goalWeightKg } : {}),
   };
 }
 

@@ -1,7 +1,7 @@
 import type { DatePlan } from "./types";
 import { removeTemplate } from "./lib/templates";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Dumbbell, Settings, Utensils } from "lucide-react";
+import { CalendarDays, Dumbbell, Settings, TrendingUp, Utensils } from "lucide-react";
 import type {
   ActiveTab,
   ExerciseTrackingType,
@@ -27,6 +27,7 @@ import { FoodTab } from "./components/FoodTab";
 import { GymTab } from "./components/GymTab";
 import { MonthTab } from "./components/MonthTab";
 import { SettingsTab } from "./components/SettingsTab";
+import { ProgressTab } from "./components/ProgressTab";
 import type { ConfirmFoodDraft } from "./components/ConfirmFoodSheet";
 
 export function App() {
@@ -425,6 +426,23 @@ export function App() {
     setData(next);
   }
 
+  function handleChangeWeights(weightLogs: AppData["weightLogs"]) {
+    setData((prev) => ({ ...prev, weightLogs: weightLogs ?? [] }));
+  }
+
+  function handleChangeMeasurements(measurementLogs: AppData["measurementLogs"]) {
+    setData((prev) => ({ ...prev, measurementLogs: measurementLogs ?? [] }));
+  }
+
+  function handleChangeGoal(goalWeightKg: number | undefined) {
+    setData((prev) => {
+      const next = { ...prev };
+      if (goalWeightKg && goalWeightKg > 0) next.goalWeightKg = goalWeightKg;
+      else delete next.goalWeightKg;
+      return next;
+    });
+  }
+
   function handleClearData() {
     defaultStorage.clear();
     setData(createEmptyAppData());
@@ -434,6 +452,7 @@ export function App() {
     { id: "food", label: "Food", icon: Utensils },
     { id: "gym", label: "Gym", icon: Dumbbell },
     { id: "month", label: "Month", icon: CalendarDays },
+    { id: "progress", label: "Progress", icon: TrendingUp },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -505,6 +524,16 @@ export function App() {
             }}
           />
         )}
+        {activeTab === "progress" && (
+          <ProgressTab
+            weightLogs={data.weightLogs ?? []}
+            measurementLogs={data.measurementLogs ?? []}
+            goalWeightKg={data.goalWeightKg}
+            onChangeWeights={handleChangeWeights}
+            onChangeMeasurements={handleChangeMeasurements}
+            onChangeGoal={handleChangeGoal}
+          />
+        )}
         {activeTab === "settings" && (
           <SettingsTab
             data={data}
@@ -520,7 +549,7 @@ export function App() {
         aria-label="Primary navigation"
         className="safe-bottom fixed right-0 bottom-0 left-0 z-40 mx-auto max-w-[480px] border-t border-[rgba(17,20,20,0.085)] bg-white/95 backdrop-blur-xs"
       >
-        <div className="grid grid-cols-4 px-2 pt-1.5">
+        <div className="grid grid-cols-5 px-1 pt-1.5">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;

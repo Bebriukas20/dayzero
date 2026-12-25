@@ -127,3 +127,12 @@
 - + Add Food: g | eggs/slices/pcs toggle, 1-4 quick chips, editable g / pc (works for any food), live "3 eggs (165g)" preview, logs as "Boiled Egg (3 eggs)" with the gram total. Countable foods open in pieces; tbsp items and meat stay in grams. "3 eggs" in the name field pre-sets the count. Preview hides macros in Calories-Only Mode.
 - Search tolerates plurals (eggs, bananas, tomatoes).
 - Removed stale e2e/meal_photo.py. New tests: src/lib/__tests__/v36.test.ts.
+
+## v3.7 — 25 Dec 2026: Progress tracker (morning weight + measurements)
+- New 5th bottom tab "Progress" (Food / Gym / Month / Progress / Settings), with a Weight | Measurements switch at the top.
+- Weight: dark summary card with latest weight, 7-day avg, change vs 7 days ago, change vs start, and an optional goal weight (set / change / clear, shows kg to lose or gain). Quick morning weigh-in (kg, comma-safe, date defaults to today); logging a date that already has an entry replaces it. Hint: weigh in mornings, after bathroom, before food or water.
+- SVG trend chart (no chart library): daily dots with a light line, bold orange 7-day rolling average over the 7 calendar days ending on each date, dashed goal line, 14D / 30D / 90D / ALL ranges, tap a day to read it. Empty and single-entry states handled.
+- History newest first with date, weight, 7-day avg, inline Edit (Save / Cancel) and Delete (with confirm).
+- Measurements: waist, chest, arms, thighs in cm (comma-safe, at least one required), latest snapshot with change vs previous entry, editable/deletable history.
+- Storage: weightLogs, goalWeightKg, measurementLogs in AppData, validated on load and included in the JSON backup; older backups load unchanged. Body Profile weight and calorie targets are not touched.
+- New src/lib/progress.ts, src/components/ProgressTab.tsx, tests src/lib/__tests__/v37.test.ts, e2e/v37_progress.py. Service worker cache is stamped per build, so the iPhone PWA picks up the new version.

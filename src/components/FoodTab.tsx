@@ -29,6 +29,8 @@ import { CopyYesterdayModal } from "./CopyYesterdayModal";
 import { formatFightSessionSummary } from "../lib/planner";
 import type { MealItem } from "../lib/gemini";
 import type { ConfirmFoodDraft } from "./ConfirmFoodSheet";
+import { DailyEssentialsStrip } from "./DailyEssentialsStrip";
+import type { DailyEssentials } from "../types";
 
 interface FoodTabProps {
   selectedDate: string;
@@ -54,6 +56,12 @@ interface FoodTabProps {
   onOpenSettings: () => void;
   caloriesOnly?: boolean;
   coachProfile?: { nutritionGoal?: "cut" | "maintain" | "bulk" | "custom"; weightKg?: number; heightCm?: number };
+  dailyEssentials?: Record<string, DailyEssentials>;
+  waterTargetMl?: number;
+  showDailyEssentials?: boolean;
+  onPatchEssentials?: (date: string, patch: Partial<DailyEssentials>) => void;
+  onAddWater?: (date: string) => void;
+  onChangeWaterTarget?: (ml: number) => void;
 }
 
 type GoalTone = "left" | "hit" | "over";
@@ -116,6 +124,12 @@ export function FoodTab({
   onOpenSettings,
   caloriesOnly = false,
   coachProfile,
+  dailyEssentials,
+  waterTargetMl,
+  showDailyEssentials = true,
+  onPatchEssentials,
+  onAddWater,
+  onChangeWaterTarget,
 }: FoodTabProps) {
   const [activeModal, setActiveModal] = useState<
     "barcode" | "label" | "meal" | "add" | "saved-meals" | "save-today" | "copy-yesterday" | null
@@ -361,6 +375,17 @@ export function FoodTab({
           </div>
         )}
       </section>
+
+      {showDailyEssentials && onPatchEssentials && onAddWater && onChangeWaterTarget && (
+        <DailyEssentialsStrip
+          date={selectedDate}
+          all={dailyEssentials}
+          waterTargetMl={waterTargetMl}
+          onPatch={onPatchEssentials}
+          onAddWater={onAddWater}
+          onChangeWaterTarget={onChangeWaterTarget}
+        />
+      )}
 
       {/* 4-Across Capture Row */}
       <div className="grid grid-cols-4 gap-2">

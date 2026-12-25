@@ -28,6 +28,8 @@ import { GymTab } from "./components/GymTab";
 import { MonthTab } from "./components/MonthTab";
 import { SettingsTab } from "./components/SettingsTab";
 import { ProgressTab } from "./components/ProgressTab";
+import { setEssentials, addWater } from "./lib/essentials";
+import type { DailyEssentials } from "./types";
 import type { ConfirmFoodDraft } from "./components/ConfirmFoodSheet";
 
 export function App() {
@@ -443,6 +445,18 @@ export function App() {
     });
   }
 
+  function handlePatchEssentials(date: string, patch: Partial<DailyEssentials>) {
+    setData((prev) => ({ ...prev, dailyEssentials: setEssentials(prev.dailyEssentials, date, patch) }));
+  }
+
+  function handleAddWater(date: string) {
+    setData((prev) => ({ ...prev, dailyEssentials: addWater(prev.dailyEssentials, date) }));
+  }
+
+  function handleChangeWaterTarget(ml: number) {
+    setData((prev) => ({ ...prev, settings: { ...prev.settings, waterTargetMl: ml } }));
+  }
+
   function handleClearData() {
     defaultStorage.clear();
     setData(createEmptyAppData());
@@ -483,6 +497,12 @@ export function App() {
             onDeleteEntry={handleDeleteEntry}
             onOpenSettings={() => setActiveTab("settings")}
             caloriesOnly={data.settings.trackingMode === "calories_only"}
+            dailyEssentials={data.dailyEssentials}
+            waterTargetMl={data.settings.waterTargetMl}
+            showDailyEssentials={data.settings.showDailyEssentials !== false}
+            onPatchEssentials={handlePatchEssentials}
+            onAddWater={handleAddWater}
+            onChangeWaterTarget={handleChangeWaterTarget}
             coachProfile={{
               nutritionGoal: data.settings.nutritionGoal,
               weightKg: data.settings.body?.weightKg,
@@ -529,6 +549,10 @@ export function App() {
             weightLogs={data.weightLogs ?? []}
             measurementLogs={data.measurementLogs ?? []}
             goalWeightKg={data.goalWeightKg}
+            foodLogs={data.foodLogs}
+            workouts={data.workouts}
+            settings={data.settings}
+            onUpdateSettings={handleUpdateSettings}
             onChangeWeights={handleChangeWeights}
             onChangeMeasurements={handleChangeMeasurements}
             onChangeGoal={handleChangeGoal}

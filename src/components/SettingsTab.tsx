@@ -284,6 +284,38 @@ export function SettingsTab({
         </div>
       </section>
 
+      <section className="dz-card p-[15px]" data-testid="essentials-setting">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8A8F8D]">Daily Essentials</h2>
+            <p className="mt-0.5 text-xs text-[#555A58]">Water, creatine and steps strip on the Food tab.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label="Show Daily Essentials"
+            aria-checked={data.settings.showDailyEssentials !== false}
+            data-testid="toggle-essentials"
+            onClick={() => {
+              const next = { ...data.settings };
+              if (data.settings.showDailyEssentials === false) delete next.showDailyEssentials;
+              else next.showDailyEssentials = false;
+              onUpdateSettings(next);
+            }}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+              data.settings.showDailyEssentials !== false ? "bg-[#E85D26]" : "bg-[#D4D2CB]"
+            }`}
+          >
+            <span
+              className={`block h-5 w-5 rounded-full bg-white transition-transform ${
+                data.settings.showDailyEssentials !== false ? "translate-x-5.5" : "translate-x-0.5"
+              }`}
+            />
+          </button>
+        </div>
+        <p className="mt-2 text-xs font-medium text-[#111414]">Show Daily Essentials</p>
+      </section>
+
       {/* Training Day vs Off Day Targets */}
       <section className="dz-card space-y-3 p-[15px]">
         <div className="flex items-center justify-between gap-3">

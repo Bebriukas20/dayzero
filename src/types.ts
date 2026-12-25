@@ -182,6 +182,10 @@ export interface AppSettings {
   geminiApiKey: string;
   /** "calories_only" hides protein/carb/fat goals. Default "macros". */
   trackingMode?: TrackingMode;
+  /** Daily water target in ml (v3.8). Default 2500. */
+  waterTargetMl?: number;
+  /** Show the Daily Essentials strip on the Food tab (v3.8). Default true. */
+  showDailyEssentials?: boolean;
 }
 
 export interface AppData {
@@ -205,6 +209,14 @@ export interface AppData {
   goalWeightKg?: number;
   /** Optional body measurements in cm (v3.7). */
   measurementLogs?: MeasurementLog[];
+  /** Water, creatine and steps per date (v3.8). */
+  dailyEssentials?: Record<string, DailyEssentials>;
+}
+
+export interface DailyEssentials {
+  waterMl: number;
+  creatine: boolean;
+  steps: number;
 }
 
 export interface WeightLog {

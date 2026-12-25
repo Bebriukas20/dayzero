@@ -1,4 +1,8 @@
 import { useMemo, useRef, useState } from "react";
+import type { AppSettings, FoodLogEntry, WorkoutSession } from "../types";
+import { WeeklyCheckIn } from "./WeeklyCheckIn";
+import { StrengthView } from "./StrengthView";
+import { ProgressPhotos } from "./ProgressPhotos";
 import type { MeasurementKey, MeasurementLog, WeightLog } from "../types";
 import { formatShortDate, makeId, toDateKey } from "../lib/date";
 import {
@@ -31,6 +35,10 @@ interface ProgressTabProps {
   onChangeWeights: (logs: WeightLog[]) => void;
   onChangeMeasurements: (logs: MeasurementLog[]) => void;
   onChangeGoal: (goal: number | undefined) => void;
+  foodLogs: FoodLogEntry[];
+  workouts: WorkoutSession[];
+  settings: AppSettings;
+  onUpdateSettings: (s: AppSettings) => void;
 }
 
 const RANGES: ProgressRange[] = ["14D", "30D", "90D", "ALL"];
@@ -58,7 +66,7 @@ function longDate(dateKey: string): string {
 }
 
 export function ProgressTab(props: ProgressTabProps) {
-  const [view, setView] = useState<"weight" | "measurements">("weight");
+  const [view, setView] = useState<"weight" | "strength" | "body">("weight");
   return (
     <div className="space-y-[11px]" data-testid="progress-tab">
       <header className="pb-1">
@@ -69,25 +77,32 @@ export function ProgressTab(props: ProgressTabProps) {
         <h1 className="mt-1 font-display text-[23px] leading-tight font-bold tracking-[-0.02em] text-[#111414]">Progress</h1>
       </header>
 
-      <div className="grid grid-cols-2 rounded-[11px] bg-[#E9E6DF] p-[3px]" role="tablist" aria-label="Progress view">
-        <button type="button" role="tab" aria-selected={view === "weight"} data-testid="progress-seg-weight"
-          onClick={() => setView("weight")} className={segCls(view === "weight")}>
-          Weight
-        </button>
-        <button type="button" role="tab" aria-selected={view === "measurements"} data-testid="progress-seg-measurements"
-          onClick={() => setView("measurements")} className={segCls(view === "measurements")}>
-          Measurements
-        </button>
+      <div className="grid grid-cols-3 rounded-[11px] bg-[#E9E6DF] p-[3px]" role="tablist" aria-label="Progress view">
+        {([["weight", "Weight"], ["strength", "Strength"], ["body", "Body"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} data-testid={`progress-seg-${id}`}
+            onClick={() => setView(id)} className={segCls(view === id)}>
+            {label}
+          </button>
+        ))}
       </div>
 
-      {view === "weight" ? <WeightView {...props} /> : <MeasurementsView {...props} />}
+      {view === "weight" ? (
+        <WeightView {...props} />
+      ) : view === "strength" ? (
+        <StrengthView workouts={props.workouts} />
+      ) : (
+        <>
+          <MeasurementsView {...props} />
+          <ProgressPhotos weightLogs={props.weightLogs} />
+        </>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Weight
 
-function WeightView({ weightLogs, goalWeightKg, onChangeWeights, onChangeGoal }: ProgressTabProps) {
+function WeightView({ weightLogs, goalWeightKg, onChangeWeights, onChangeGoal, foodLogs, settings, onUpdateSettings }: ProgressTabProps) {
   const today = toDateKey();
   const logs = useMemo(() => sortByDate(weightLogs), [weightLogs]);
   const points = useMemo(() => withRollingAverage(logs), [logs]);
@@ -233,6 +248,8 @@ function WeightView({ weightLogs, goalWeightKg, onChangeWeights, onChangeGoal }:
           <Stat label="vs start" value={formatDelta(summary.deltaStart)} testId="stat-deltastart" />
         </div>
       </section>
+
+      <WeeklyCheckIn foodLogs={foodLogs} weightLogs={weightLogs} settings={settings} onUpdateSettings={onUpdateSettings} />
 
       {/* Quick entry */}
       <section className="dz-card space-y-3 p-[15px]" data-testid="weight-form">

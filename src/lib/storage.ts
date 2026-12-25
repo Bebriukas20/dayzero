@@ -21,6 +21,7 @@ import type {
   WorkoutTemplateExercise,
   WeightLog,
   MeasurementLog,
+  DailyEssentials,
 } from "../types";
 import { createEmptyWeeklySchedule, WEEKDAYS } from "./planner";
 
@@ -53,6 +54,7 @@ export function createEmptyAppData(): AppData {
     customExerciseTypes: {},
     weightLogs: [],
     measurementLogs: [],
+    dailyEssentials: {},
   };
 }
 
@@ -471,6 +473,30 @@ export function validateAppData(raw: unknown): AppData {
       ? Math.round(goalRaw * 10) / 10
       : undefined;
 
+  // v3.8 daily essentials. Older backups lack these fields.
+  const dailyEssentials: Record<string, DailyEssentials> = {};
+  if (obj.dailyEssentials && typeof obj.dailyEssentials === "object" && !Array.isArray(obj.dailyEssentials)) {
+    for (const [dateKey, raw] of Object.entries(obj.dailyEssentials as Record<string, unknown>)) {
+      if (!DATE_RE.test(dateKey) || !raw || typeof raw !== "object") continue;
+      const r = raw as Record<string, unknown>;
+      const num = (v: unknown, max: number) => {
+        const n = typeof v === "number" ? v : Number(v);
+        return Number.isFinite(n) && n > 0 ? Math.min(max, Math.round(n)) : 0;
+      };
+      const entry: DailyEssentials = {
+        waterMl: num(r.waterMl, 50000),
+        creatine: r.creatine === true,
+        steps: num(r.steps, 200000),
+      };
+      if (entry.waterMl > 0 || entry.creatine || entry.steps > 0) dailyEssentials[dateKey] = entry;
+    }
+  }
+  const wt = typeof rawSettings.waterTargetMl === "number" ? rawSettings.waterTargetMl : Number(rawSettings.waterTargetMl);
+  if (rawSettings.waterTargetMl != null && Number.isFinite(wt) && wt >= 250 && wt <= 10000) {
+    settings.waterTargetMl = Math.round(wt);
+  }
+  if (rawSettings.showDailyEssentials === false) settings.showDailyEssentials = false;
+
   const customExerciseTypes: Record<string, ExerciseTrackingType> = {};
   if (obj.customExerciseTypes && typeof obj.customExerciseTypes === "object") {
     for (const [k, v] of Object.entries(obj.customExerciseTypes as Record<string, unknown>)) {
@@ -495,6 +521,7 @@ export function validateAppData(raw: unknown): AppData {
     customExerciseTypes,
     weightLogs,
     measurementLogs,
+    dailyEssentials,
     ...(goalWeightKg !== undefined ? { goalWeightKg } : {}),
   };
 }
